@@ -4,7 +4,6 @@ import { createApp } from "vue";
 
 import App from "./App.vue";
 import router from "./router";
-import "@arco-design/web-vue/dist/arco.css";
 import "virtual:uno.css";
 import "./assets/styles/global.scss";
 

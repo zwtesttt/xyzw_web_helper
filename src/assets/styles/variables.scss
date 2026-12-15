@@ -1,44 +1,52 @@
-// 颜色变量
+// Apple Minimalist Monochrome (Titanium / Ink) Design Tokens
 :root {
-  // 主题色
-  --primary-color: #667eea;
-  --primary-color-hover: #5a67d8;
-  --primary-color-light: #e6f7ff;
+  // 主色与强调色（克制深墨主按钮 + 低噪交互）
+  --primary-color: #1d1d1f;
+  --primary-color-ink: #ffffff;
+  --primary-color-hover: #333336;
+  --primary-color-light: rgba(29, 29, 31, 0.07);
+  --accent-color: #0071e3;
 
-  // 辅助色
-  --secondary-color: #764ba2;
-  --success-color: #18a058;
-  --warning-color: #f5a623;
-  --error-color: #d03050;
-  --info-color: #2080f0;
+  // 低饱和语义色（仅用于关键状态提示，降低心智负担）
+  --secondary-color: #424245;
+  --success-color: #2a7e4d;
+  --success-solid: #30a46c;
+  --success-soft: rgba(48, 164, 108, 0.1);
+  --warning-color: #9a5b13;
+  --warning-soft: rgba(217, 130, 43, 0.1);
+  --error-color: #c4314b;
+  --error-soft: rgba(196, 49, 75, 0.09);
+  --info-color: #0071e3;
 
-  // 中性色
-  --text-primary: #333333;
-  --text-secondary: #666666;
-  --text-tertiary: #999999;
-  --text-disabled: #cccccc;
+  // 中性文字色
+  --text-primary: #1d1d1f;
+  --text-secondary: #424245;
+  --text-tertiary: #86868b;
+  --text-disabled: #aeaeb2;
 
-  // 背景色
+  // 表面与背景色
   --bg-primary: #ffffff;
-  --bg-secondary: #f5f7fa;
-  --bg-tertiary: #f0f2f5;
-  --bg-overlay: rgba(0, 0, 0, 0.5);
+  --bg-secondary: #f5f5f7;
+  --bg-tertiary: #f0f0f3;
+  --bg-glass: rgba(245, 245, 247, 0.84);
+  --bg-overlay: rgba(0, 0, 0, 0.36);
 
-  // 边框色
-  --border-light: #e5e7eb;
-  --border-medium: #d1d5db;
-  --border-dark: #9ca3af;
+  // 细分割线与边框
+  --border-light: rgba(0, 0, 0, 0.075);
+  --border-subtle: rgba(0, 0, 0, 0.05);
+  --border-medium: rgba(0, 0, 0, 0.14);
+  --border-dark: rgba(0, 0, 0, 0.24);
 
-  // 阴影
-  --shadow-light: 0 1px 3px rgba(0, 0, 0, 0.1);
-  --shadow-medium: 0 4px 6px rgba(0, 0, 0, 0.1);
-  --shadow-heavy: 0 10px 15px rgba(0, 0, 0, 0.1);
+  // 柔和阴影
+  --shadow-light: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 14px rgba(0, 0, 0, 0.025);
+  --shadow-medium: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --shadow-heavy: 0 12px 32px rgba(0, 0, 0, 0.12);
 
   // 圆角
-  --border-radius-small: 4px;
-  --border-radius-medium: 8px;
-  --border-radius-large: 12px;
-  --border-radius-xl: 16px;
+  --border-radius-small: 8px;
+  --border-radius-medium: 12px;
+  --border-radius-large: 16px;
+  --border-radius-xl: 22px;
 
   // 间距
   --spacing-xs: 4px;
@@ -70,8 +78,8 @@
 
   // 动画
   --transition-fast: 0.15s ease;
-  --transition-normal: 0.3s ease;
-  --transition-slow: 0.5s ease;
+  --transition-normal: 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-slow: 0.4s ease;
 
   // Z-index
   --z-dropdown: 1000;
@@ -84,21 +92,42 @@
   --z-toast: 1080;
 }
 
-// 暗色主题
-[data-theme="dark"] {
-  --text-primary: #ffffff;
-  --text-secondary: #d1d5db;
-  --text-tertiary: #9ca3af;
-  --text-disabled: #6b7280;
+// 暗色主题（黑钛金 Obsidian）
+[data-theme="dark"],
+.dark {
+  --primary-color: #f5f5f7;
+  --primary-color-ink: #111113;
+  --primary-color-hover: #e5e5ea;
+  --primary-color-light: rgba(255, 255, 255, 0.1);
+  --accent-color: #479eff;
 
-  --bg-primary: #1f2937;
-  --bg-secondary: #374151;
-  --bg-tertiary: #4b5563;
-  --bg-overlay: rgba(0, 0, 0, 0.7);
+  --success-color: #4cc38a;
+  --success-solid: #3fb97c;
+  --success-soft: rgba(63, 185, 124, 0.14);
+  --warning-color: #e5a04b;
+  --warning-soft: rgba(229, 160, 75, 0.14);
+  --error-color: #f06a78;
+  --error-soft: rgba(240, 106, 120, 0.14);
 
-  --border-light: #4b5563;
-  --border-medium: #6b7280;
-  --border-dark: #9ca3af;
+  --text-primary: #f5f5f7;
+  --text-secondary: #c7c7cc;
+  --text-tertiary: #8e8e93;
+  --text-disabled: #636366;
+
+  --bg-primary: #161618;
+  --bg-secondary: #0c0c0e;
+  --bg-tertiary: #222226;
+  --bg-glass: rgba(18, 18, 20, 0.84);
+  --bg-overlay: rgba(0, 0, 0, 0.65);
+
+  --border-light: rgba(255, 255, 255, 0.09);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-medium: rgba(255, 255, 255, 0.16);
+  --border-dark: rgba(255, 255, 255, 0.28);
+
+  --shadow-light: 0 2px 10px rgba(0, 0, 0, 0.32);
+  --shadow-medium: 0 6px 20px rgba(0, 0, 0, 0.42);
+  --shadow-heavy: 0 14px 36px rgba(0, 0, 0, 0.56);
 }
 
 @media (max-width: 768px) {
@@ -109,7 +138,7 @@
     --font-size-lg: 16px;
     --font-size-xl: 18px;
     --font-size-2xl: 22px;
-    --font-size-3xl: 28px;
+    --font-size-3xl: 26px;
 
     --spacing-xs: 4px;
     --spacing-sm: 8px;

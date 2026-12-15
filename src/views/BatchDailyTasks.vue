@@ -7323,37 +7323,38 @@ const stopBatch = () => {
 .log-container {
   flex: 1;
   overflow-y: auto;
-  background: #f5f5f5;
-  padding: 10px;
-  border-radius: 4px;
+  background: var(--bg-tertiary);
+  padding: 10px 12px;
+  border-radius: 12px;
   margin-top: 10px;
-  font-family: monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   min-height: 200px;
 }
 
 .log-item {
   margin-bottom: 4px;
   font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .log-item.error {
-  color: #d03050;
+  color: var(--error-color);
 }
 
 .log-item.success {
-  color: #18a058;
+  color: var(--success-color);
 }
 
 .log-item.warning {
-  color: #f0a020;
+  color: var(--warning-color);
 }
 
 .log-item.info {
-  color: #333;
+  color: var(--text-primary);
 }
 
 .time {
-  color: #999;
+  color: var(--text-tertiary);
   margin-right: 8px;
 }
 
@@ -7378,8 +7379,8 @@ const stopBatch = () => {
 }
 
 .setting-label {
-  font-size: 14px;
-  color: #666;
+  font-size: 13.5px;
+  color: var(--text-secondary);
 }
 
 .setting-switches {
@@ -7393,7 +7394,7 @@ const stopBatch = () => {
   justify-content: space-between;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid #eee;
+  border-bottom: 0.5px solid var(--border-light);
 }
 
 .switch-row:last-child {
@@ -7401,8 +7402,8 @@ const stopBatch = () => {
 }
 
 .switch-label {
-  font-size: 14px;
-  color: #666;
+  font-size: 13.5px;
+  color: var(--text-secondary);
 }
 
 .weird-tower-count-input {
@@ -7414,8 +7415,8 @@ const stopBatch = () => {
   display: inline-flex;
   align-items: center;
   height: 28px;
-  color: #666;
-  font-size: 14px;
+  color: var(--text-tertiary);
+  font-size: 13.5px;
 }
 
 /* Responsive Design */
@@ -7516,14 +7517,14 @@ const stopBatch = () => {
 
   /* 批量功法残卷赠送样式 */
   .recipient-info:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
   }
 
   /* 头像悬停效果 */
   .avatar-container:hover {
-    transform: scale(1.05);
-    box-shadow: 0 6px 16px rgba(102, 126, 234, 0.3);
+    transform: scale(1.03);
+    box-shadow: var(--shadow-sm);
   }
 
   /* 加载动画 */
@@ -7540,28 +7541,27 @@ const stopBatch = () => {
   /* Token分组管理样式 */
   .group-selection-section {
     padding: 12px;
-    background-color: #f5f7fa;
-    border-radius: 8px;
-    border: 1px solid #e5e7eb;
+    background-color: var(--bg-tertiary);
+    border-radius: 12px;
+    border: 0.5px solid var(--border-light);
   }
 
   .group-tag {
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: 10px;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: all 0.2s ease;
     user-select: none;
     text-align: center;
     font-weight: 500;
   }
 
   .group-tag:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    opacity: 0.85;
   }
 
   .group-tag-selected {
-    color: white;
+    color: var(--primary-color-ink, #ffffff);
     font-weight: 600;
   }
 
@@ -7582,12 +7582,12 @@ const stopBatch = () => {
 .batch-workspace-toolbar {
   position: relative;
   z-index: 5;
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border: 1px solid #e1e9f4;
-  border-radius: 13px;
-  background: #ffffff;
-  box-shadow: 0 4px 12px rgba(21, 37, 63, 0.04);
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 0.5px solid var(--border-light);
+  border-radius: 18px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-sm);
 }
 .batch-workspace-toolbar__heading {
   display: flex;
@@ -7600,23 +7600,23 @@ const stopBatch = () => {
   min-width: 0;
   gap: 3px;
 }
-.batch-workspace-toolbar__heading strong { color: #15253f; font-size: 15px; }
-.batch-workspace-toolbar__heading span { color: #6e7c92; font-size: 12px; }
-.batch-workspace-toolbar__primary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.batch-workspace-toolbar :deep(.n-button) { min-height: 42px; font-size: 13px; }
+.batch-workspace-toolbar__heading strong { color: var(--text-primary); font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.batch-workspace-toolbar__heading span { color: var(--text-tertiary); font-size: 12.5px; }
+.batch-workspace-toolbar__primary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.batch-workspace-toolbar :deep(.n-button) { min-height: 38px; font-size: 13px; border-radius: 999px; }
 .batch-workspace-tools { position: relative; }
 .batch-workspace-tools > summary {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 38px;
   align-items: center;
-  padding: 0 12px;
-  border: 1px solid #e1e9f4;
-  border-radius: 9px;
-  color: #354761;
-  background: #fff;
+  padding: 0 14px;
+  border: 0.5px solid var(--border-medium);
+  border-radius: 999px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
   cursor: pointer;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 550;
   list-style: none;
   white-space: nowrap;
 }
@@ -7624,61 +7624,61 @@ const stopBatch = () => {
 .batch-workspace-tools__content {
   display: grid;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 12px;
   padding: 12px;
-  border: 1px solid #e7edf5;
-  border-radius: 11px;
-  background: #f8fafd;
+  border: 0.5px solid var(--border-light);
+  border-radius: 14px;
+  background: var(--bg-tertiary);
 }
 .batch-workspace-schedule {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px;
-  border: 1px solid #e4ebf4;
-  border-radius: 10px;
-  background: #fff;
+  padding: 12px;
+  border: 0.5px solid var(--border-light);
+  border-radius: 12px;
+  background: var(--bg-primary);
 }
-.batch-workspace-schedule strong { color: #15253f; font-size: 13px; }
-.workspace-server-hint { margin: 7px 0 0; color: #6e7c92; font-size: 12px; line-height: 1.5; }
-.plan-execution-badge { display: inline-flex; margin-left: 8px; padding: 2px 8px; border-radius: 999px; color: #1d4ed8; background: #eff6ff; font-size: 11px; font-weight: 600; vertical-align: middle; }
-.plan-execution-badge--pending { color: #92400e; background: #fff7ed; }
-.plan-execution-badge--local { color: #475569; background: #f1f5f9; }
+.batch-workspace-schedule strong { color: var(--text-primary); font-size: 13.5px; }
+.workspace-server-hint { margin: 7px 0 0; color: var(--text-tertiary); font-size: 12px; line-height: 1.5; }
+.plan-execution-badge { display: inline-flex; margin-left: 8px; padding: 2px 9px; border-radius: 999px; color: var(--text-primary); background: var(--bg-tertiary); border: 0.5px solid var(--border-light); font-size: 11px; font-weight: 600; vertical-align: middle; }
+.plan-execution-badge--pending { color: var(--warning-color); background: rgba(154, 91, 19, 0.1); border-color: rgba(154, 91, 19, 0.22); }
+.plan-execution-badge--local { color: var(--text-tertiary); background: var(--bg-tertiary); }
 .batch-log-jump-btn {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 38px;
   align-items: center;
-  padding: 0 12px;
-  border: 1px solid #e1e9f4;
-  border-radius: 9px;
-  color: #354761;
-  background: #fff;
+  padding: 0 14px;
+  border: 0.5px solid var(--border-medium);
+  border-radius: 999px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 550;
   white-space: nowrap;
 }
 .batch-live-strip {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
-  padding: 7px 11px;
-  border: 1px solid #cce0ff;
-  border-radius: 9px;
-  background: #edf4ff;
-  color: #1d4ed8;
-  font-size: 12px;
-  font-weight: 600;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 0.5px solid var(--border-medium);
+  border-radius: 12px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 550;
   cursor: pointer;
 }
 .batch-live-strip__dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--success-solid, #30a46c);
 }
 .batch-live-strip__text {
   flex: 1 1 auto;
@@ -7689,14 +7689,15 @@ const stopBatch = () => {
 }
 .batch-live-strip__link {
   flex: 0 0 auto;
-  font-size: 11px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
   text-decoration: underline;
 }
-.batch-workspace-schedule p { margin: 3px 0 0; color: #6e7c92; font-size: 12px; }
+.batch-workspace-schedule p { margin: 3px 0 0; color: var(--text-tertiary); font-size: 12px; }
 .batch-workspace-tool-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .batch-workspace-utility-actions { padding-top: 2px; }
-.batch-daily-tasks--embedded :deep(.token-list-card .n-card-header) { padding: 12px 14px 6px; }
-.batch-daily-tasks--embedded :deep(.token-list-card .n-card__content) { padding: 0 12px 12px; }
+.batch-daily-tasks--embedded :deep(.token-list-card .n-card-header) { padding: 14px 16px 6px; }
+.batch-daily-tasks--embedded :deep(.token-list-card .n-card__content) { padding: 0 14px 14px; }
 .batch-daily-tasks--embedded :deep(.embedded-token-checkbox) { width: 100%; min-width: 0; }
 .batch-daily-tasks--embedded :deep(.embedded-token-checkbox .n-checkbox__label) { min-width: 0; width: 100%; }
 .batch-daily-tasks--embedded .token-row { width: 100%; min-width: 0; min-height: 42px; gap: 8px; }
@@ -7705,13 +7706,13 @@ const stopBatch = () => {
 .batch-daily-tasks--embedded :deep(.token-item .n-tag) { flex: 0 0 auto; }
 .batch-daily-tasks--embedded :deep(.token-row > .n-button) { width: 40px; min-height: 40px; flex: 0 0 auto; }
 @media (max-width: 600px) {
-  .batch-workspace-toolbar { padding: 10px; }
-  .batch-workspace-toolbar__heading { align-items: flex-start; flex-direction: column; gap: 9px; }
+  .batch-workspace-toolbar { padding: 12px; }
+  .batch-workspace-toolbar__heading { align-items: flex-start; flex-direction: column; gap: 10px; }
   .batch-workspace-toolbar__primary-actions { width: 100%; }
   .batch-workspace-toolbar__primary-actions > :deep(.n-button) { flex: 1 1 auto; }
   .batch-workspace-tools { width: 100%; }
   .batch-workspace-tools > summary { width: 100%; justify-content: center; }
-  .batch-workspace-tools__content { padding: 9px; }
+  .batch-workspace-tools__content { padding: 10px; }
   .batch-workspace-schedule { align-items: flex-start; flex-direction: column; }
   .batch-workspace-tool-actions { width: 100%; }
   .batch-workspace-tool-actions :deep(.n-button),
@@ -7722,9 +7723,9 @@ const stopBatch = () => {
   width: 100%;
   height: auto;
   min-height: 100%;
-  padding: 12px;
+  padding: 14px;
   overflow: visible;
-  background: #f3f6fb;
+  background: transparent;
 }
 .batch-daily-tasks--embedded .main-layout {
   height: auto;
@@ -7775,7 +7776,7 @@ const stopBatch = () => {
 }
 @media (max-width: 480px) {
   .batch-daily-tasks--embedded {
-    padding: 8px;
+    padding: 10px;
   }
   .batch-daily-tasks--embedded .token-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -7860,12 +7861,12 @@ const stopBatch = () => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 18px;
+  padding: 16px 18px;
   margin-bottom: 16px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%);
-  border: 1px solid rgba(37, 99, 235, 0.16);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+  border-radius: 18px;
+  background: var(--bg-primary);
+  border: 0.5px solid var(--border-light);
+  box-shadow: var(--shadow-sm);
 }
 
 .quick-batch-banner__main {
@@ -7877,9 +7878,10 @@ const stopBatch = () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
 }
 
 .quick-batch-banner__icon {
@@ -7887,10 +7889,10 @@ const stopBatch = () => {
 }
 
 .quick-batch-banner__desc {
-  font-size: 12px;
-  color: #64748b;
+  font-size: 12.5px;
+  color: var(--text-tertiary);
   margin-top: 4px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .quick-batch-banner__cta {
@@ -7899,8 +7901,7 @@ const stopBatch = () => {
 
 .quick-batch-btn {
   font-weight: 600;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+  border-radius: 999px;
 }
 
 /* Drawer Custom Header & Container */
@@ -7915,14 +7916,15 @@ const stopBatch = () => {
 .drawer-title {
   font-size: 15px;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--text-primary);
 }
 
 .drawer-count {
   font-size: 12px;
-  color: #86909c;
+  color: var(--text-tertiary);
   margin-left: 6px;
   font-weight: normal;
+  font-variant-numeric: tabular-nums;
 }
 
 .drawer-actions {
@@ -7940,7 +7942,7 @@ const stopBatch = () => {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
-    padding: 12px 14px;
+    padding: 14px;
   }
   .quick-batch-banner__cta {
     width: 100%;
@@ -7959,29 +7961,29 @@ const stopBatch = () => {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 14px;
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%);
-  border: 1px solid rgba(37, 99, 235, 0.18);
-  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--bg-tertiary);
+  border: 0.5px solid var(--border-light);
+  border-radius: 14px;
 }
 
 .server-badge-icon {
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1.2;
 }
 
 .server-badge-text strong {
   display: block;
   font-size: 14px;
-  color: #1f2329;
+  color: var(--text-primary);
   margin-bottom: 2px;
 }
 
 .server-badge-text p {
   margin: 0;
-  font-size: 12px;
-  color: #64748b;
-  line-height: 1.4;
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+  line-height: 1.45;
 }
 
 </style>

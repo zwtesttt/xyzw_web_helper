@@ -1,5 +1,5 @@
 <template>
-  <n-config-provider :theme="naiveTheme">
+  <n-config-provider :theme="naiveTheme" :theme-overrides="naiveThemeOverrides">
     <n-message-provider>
       <n-loading-bar-provider>
         <n-notification-provider>
@@ -16,36 +16,63 @@
 
 <script setup>
 import { darkTheme } from "naive-ui";
-import { computed, onMounted, onUnmounted, watch } from "vue";
-import { useRoute } from "vue-router";
+import { computed, onMounted, onUnmounted } from "vue";
 import { useTheme } from "@/composables/useTheme";
 
 const { isDark, initTheme, setupSystemThemeListener, updateReactiveState } =
   useTheme();
-const route = useRoute();
-const isWorkspaceRoute = computed(() => route.name === "AppWorkspace");
 
-// Keep the hosted workspace and its teleported dialogs light without changing
-// the user's saved theme preference.
-const naiveTheme = computed(() => {
-  if (isWorkspaceRoute.value) return null;
-  return isDark.value ? darkTheme : null;
+const naiveTheme = computed(() => (isDark.value ? darkTheme : null));
+
+const naiveThemeOverrides = computed(() => {
+  if (isDark.value) {
+    return {
+      common: {
+        primaryColor: "#f5f5f7",
+        primaryColorHover: "#e5e5ea",
+        primaryColorPressed: "#d1d1d6",
+        primaryColorSuppl: "#479eff",
+        borderRadius: "10px",
+        textColor1: "#f5f5f7",
+        textColor2: "#c7c7cc",
+        textColor3: "#8e8e93",
+        bodyColor: "#0c0c0e",
+        cardColor: "#161618",
+        modalColor: "#161618",
+        popoverColor: "#1c1c1e",
+        inputColor: "#222226",
+        borderColor: "rgba(255, 255, 255, 0.1)",
+      },
+      Button: {
+        textColorPrimary: "#111113",
+        textColorHoverPrimary: "#111113",
+        textColorPressedPrimary: "#111113",
+        textColorFocusPrimary: "#111113",
+      },
+    };
+  }
+  return {
+    common: {
+      primaryColor: "#1d1d1f",
+      primaryColorHover: "#333336",
+      primaryColorPressed: "#000000",
+      primaryColorSuppl: "#0071e3",
+      borderRadius: "10px",
+      textColor1: "#1d1d1f",
+      textColor2: "#424245",
+      textColor3: "#86868b",
+      bodyColor: "#f5f5f7",
+      cardColor: "#ffffff",
+      modalColor: "#ffffff",
+      popoverColor: "#ffffff",
+      inputColor: "#ffffff",
+      borderColor: "rgba(0, 0, 0, 0.09)",
+    },
+  };
 });
 
-watch(
-  isWorkspaceRoute,
-  (enabled) => {
-    if (enabled) document.documentElement.setAttribute("data-workspace-ui", "true");
-    else document.documentElement.removeAttribute("data-workspace-ui");
-  },
-  { immediate: true },
-);
-
-// 监听主题变化事件
 const handleThemeChange = () => {
-  // 确保响应式状态同步
   updateReactiveState();
-  // 强制重新渲染
   setTimeout(() => {
     updateReactiveState();
   }, 50);
@@ -54,168 +81,36 @@ const handleThemeChange = () => {
 onMounted(() => {
   initTheme();
   setupSystemThemeListener();
-
-  // 监听自定义主题变化事件
   window.addEventListener("theme-change", handleThemeChange);
-
-  // 初始化时更新状态
   updateReactiveState();
 });
 
 onUnmounted(() => {
   window.removeEventListener("theme-change", handleThemeChange);
-  document.documentElement.removeAttribute("data-workspace-ui");
 });
 </script>
 
 <style>
-/* 主题变量 */
 :root {
-  --app-background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  --text-color: #333;
-  --text-secondary: #666;
-  --text-tertiary: #999;
+  --app-background: #f5f5f7;
+  --text-color: #1d1d1f;
+  --text-secondary: #424245;
+  --text-tertiary: #86868b;
   --bg-color: #ffffff;
-  --border-color: #e0e0e0;
+  --border-color: rgba(0, 0, 0, 0.08);
+  color-scheme: light;
 }
 
-/* 深色主题变量 */
+html.dark,
+html[data-theme="dark"],
 .dark {
-  --app-background: linear-gradient(135deg, #2d3748 0%, #4a5568 100%);
-  --text-color: #ffffff !important;
-  --text-secondary: #cbd5e0 !important;
-  --text-tertiary: #a0aec0 !important;
-  --bg-color: #1a202c !important;
-  --border-color: #4a5568 !important;
-}
-
-/* 深色主题样式优化 - 针对Naive UI组件 */
-html.dark:not([data-workspace-ui]),
-html[data-theme="dark"]:not([data-workspace-ui]) {
+  --app-background: #0c0c0e;
+  --text-color: #f5f5f7;
+  --text-secondary: #c7c7cc;
+  --text-tertiary: #8e8e93;
+  --bg-color: #161618;
+  --border-color: rgba(255, 255, 255, 0.09);
   color-scheme: dark;
-}
-
-/* 全局深色主题文字颜色 */
-html.dark:not([data-workspace-ui]) *:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) *:where(:not(.hosted-page, .hosted-page *)) {
-  color: #ffffff;
-}
-
-/* Naive UI 表单组件 */
-html.dark:not([data-workspace-ui]) .n-form-item-label,
-html.dark:not([data-workspace-ui]) .n-form-item-label__text,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-form-item-label,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-form-item-label__text {
-  color: #ffffff !important;
-}
-
-/* Naive UI 输入组件 */
-html.dark:not([data-workspace-ui]) .n-input,
-html.dark:not([data-workspace-ui]) .n-input__input,
-html.dark:not([data-workspace-ui]) .n-input__textarea,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-input,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-input__input,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-input__textarea {
-  color: #ffffff !important;
-  background-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-/* Naive UI 弹框组件 */
-html.dark:not([data-workspace-ui]) .n-modal,
-html.dark:not([data-workspace-ui]) .n-drawer,
-html.dark:not([data-workspace-ui]) .n-popover,
-html.dark:not([data-workspace-ui]) .n-dropdown,
-html.dark:not([data-workspace-ui]) .n-tooltip,
-html.dark:not([data-workspace-ui]) .n-dialog,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-modal,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-drawer,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-popover,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-dropdown,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-tooltip,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-dialog {
-  color: #ffffff !important;
-}
-
-/* Naive UI 弹框内容 */
-html.dark:not([data-workspace-ui]) .n-modal .n-card,
-html.dark:not([data-workspace-ui]) .n-drawer-content,
-html.dark:not([data-workspace-ui]) .n-popover-content,
-html.dark:not([data-workspace-ui]) .n-dropdown-option,
-html.dark:not([data-workspace-ui]) .n-dialog__content,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-modal .n-card,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-drawer-content,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-popover-content,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-dropdown-option,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-dialog__content {
-  color: #ffffff !important;
-}
-
-/* Naive UI 下拉选项 */
-html.dark:not([data-workspace-ui]) .n-dropdown-option__label,
-html.dark:not([data-workspace-ui]) .n-select-option,
-html.dark:not([data-workspace-ui]) .n-menu-item-content,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-dropdown-option__label,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-select-option,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-menu-item-content {
-  color: #ffffff !important;
-}
-
-/* 其他组件 */
-html.dark:not([data-workspace-ui]) .n-collapse-item__header,
-html.dark:not([data-workspace-ui]) .n-radio-button,
-html.dark:not([data-workspace-ui]) .n-card,
-html.dark:not([data-workspace-ui]) .n-card__content,
-html.dark:not([data-workspace-ui]) .n-button,
-html.dark:not([data-workspace-ui]) .n-tag,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-collapse-item__header,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-radio-button,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-card,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-card__content,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-button,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-tag {
-  color: #ffffff !important;
-}
-
-/* 标题和文本 */
-html.dark:not([data-workspace-ui]) h1:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) h2:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) h3:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) h4:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) h5:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) h6:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) p:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) span:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) div:where(:not(.hosted-page, .hosted-page *)),
-html.dark:not([data-workspace-ui]) label:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) h1:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) h2:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) h3:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) h4:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) h5:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) h6:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) p:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) span:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) div:where(:not(.hosted-page, .hosted-page *)),
-html[data-theme="dark"]:not([data-workspace-ui]) label:where(:not(.hosted-page, .hosted-page *)) {
-  color: #ffffff !important;
-}
-
-/* 占位符文本 */
-html.dark:not([data-workspace-ui]) .n-input__placeholder,
-html.dark:not([data-workspace-ui]) ::placeholder,
-html[data-theme="dark"]:not([data-workspace-ui]) .n-input__placeholder,
-html[data-theme="dark"]:not([data-workspace-ui]) ::placeholder {
-  color: rgba(255, 255, 255, 0.6) !important;
-}
-
-/* 确保Portal渲染的组件也应用深色主题 */
-html:not([data-workspace-ui]) body.dark .n-modal-container,
-html:not([data-workspace-ui]) body.dark .n-drawer-container,
-html:not([data-workspace-ui]) body.dark .n-popover-container,
-html:not([data-workspace-ui]) body[data-theme="dark"] .n-modal-container,
-html:not([data-workspace-ui]) body[data-theme="dark"] .n-drawer-container,
-html:not([data-workspace-ui]) body[data-theme="dark"] .n-popover-container {
-  color: #ffffff !important;
 }
 
 #app {
@@ -223,11 +118,10 @@ html:not([data-workspace-ui]) body[data-theme="dark"] .n-popover-container {
   background: var(--app-background);
   color: var(--text-color);
   transition:
-    background 0.3s ease,
-    color 0.3s ease;
+    background-color 0.24s ease,
+    color 0.24s ease;
 }
 
-/* 全局样式重置 */
 * {
   margin: 0;
   padding: 0;
@@ -238,38 +132,39 @@ html,
 body {
   height: 100%;
   font-family:
-    "SF Pro Display",
     -apple-system,
     BlinkMacSystemFont,
-    "Segoe UI",
+    "SF Pro Display",
+    "SF Pro Text",
     "PingFang SC",
     "Hiragino Sans GB",
     "Microsoft YaHei",
     "Helvetica Neue",
-    Helvetica,
-    Arial,
     sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--app-background);
   color: var(--text-color);
-  transition: color 0.3s ease;
+  transition:
+    background-color 0.24s ease,
+    color 0.24s ease;
 }
 
-/* 滚动条样式 */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
-  border-radius: 3px;
+  background: rgba(142, 142, 147, 0.32);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(142, 142, 147, 0.52);
 }
 </style>

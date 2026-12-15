@@ -243,19 +243,15 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .game-features-page {
   min-height: 100dvh;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   padding-bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom));
-}
-
-/* 深色主题下背景 */
-[data-theme="dark"] .game-features-page {
-  background: linear-gradient(135deg, #0f172a 0%, #1f2937 100%);
 }
 
 // 页面头部
 .page-header {
   background: var(--bg-primary);
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 0.5px solid var(--border-light);
   padding: var(--spacing-lg) 0;
 }
 
@@ -268,55 +264,59 @@ onUnmounted(() => {
 .game-features-page.game-features-page--embedded {
   min-height: 0;
   padding-bottom: 12px;
-  color: #15253f;
-  background: #f3f6fb;
-  --bg-color: #f3f6fb;
-  --font-color: #6e7c92;
-  --text-color: #15253f;
-  --border-color: #e4ebf4;
+  color: var(--text-primary);
+  background: transparent;
+  --bg-color: var(--bg-secondary);
+  --font-color: var(--text-tertiary);
+  --text-color: var(--text-primary);
+  --border-color: var(--border-light);
 }
 .embedded-game-offline {
   display: flex;
-  min-height: 190px;
+  min-height: 184px;
   align-items: center;
-  gap: 14px;
-  padding: 22px;
-  border: 1px solid #e4ebf4;
-  border-radius: 14px;
-  color: #15253f;
-  background: #ffffff;
+  gap: 16px;
+  padding: 24px;
+  border: 0.5px solid var(--border-light);
+  border-radius: 18px;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-sm);
 }
 .embedded-game-offline__mark {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   flex: 0 0 auto;
   place-items: center;
   border-radius: 12px;
-  color: #2563eb;
-  background: #edf3ff;
-  font-size: 19px;
-  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+  font-size: 18px;
+  font-weight: 600;
 }
-.embedded-game-offline h2 { margin: 0; font-size: 16px; }
-.embedded-game-offline p { margin: 4px 0 0; color: #6e7c92; font-size: 13px; line-height: 1.45; }
+.embedded-game-offline h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.embedded-game-offline p { margin: 4px 0 0; color: var(--text-tertiary); font-size: 13px; line-height: 1.5; }
 .embedded-game-offline button {
-  min-height: 44px;
+  min-height: 40px;
   flex: 0 0 auto;
   margin-left: auto;
-  padding: 0 14px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 10px;
-  color: #fff;
-  background: #2563eb;
+  border-radius: 999px;
+  color: var(--primary-color-ink, #ffffff);
+  background: var(--primary-color);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
+  font-weight: 600;
+  transition: opacity 0.15s ease;
 }
-.embedded-game-offline button:disabled { opacity: .6; cursor: wait; }
+.embedded-game-offline button:hover:not(:disabled) { opacity: 0.88; }
+.embedded-game-offline button:disabled { opacity: .5; cursor: wait; }
 @media (max-width: 520px) {
-  .embedded-game-offline { align-items: flex-start; flex-wrap: wrap; padding: 16px; }
-  .embedded-game-offline button { margin-left: 52px; }
+  .embedded-game-offline { align-items: flex-start; flex-wrap: wrap; padding: 18px; }
+  .embedded-game-offline button { margin-left: 56px; }
 }
 .game-features-page--embedded .page-header {
   display: none;

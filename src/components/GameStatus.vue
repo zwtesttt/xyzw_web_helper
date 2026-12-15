@@ -40,39 +40,75 @@
     </n-tabs>
 
     <div class="mobile-game-navigation">
-      <div class="mobile-game-selector">
-        <label for="mobile-game-section">游戏功能</label>
-        <select
-          id="mobile-game-section"
-          v-model="activeSection"
-          class="mobile-navigation-select"
-        >
-          <option
+      <div class="mobile-pill-row">
+        <div class="mobile-pill-scroll" role="tablist" aria-label="游戏功能">
+          <button
             v-for="option in gameSectionOptions"
             :key="option.value"
-            :value="option.value"
+            type="button"
+            role="tab"
+            :aria-selected="activeSection === option.value"
+            class="mobile-pill"
+            :class="{ 'is-active': activeSection === option.value }"
+            @click="activeSection = option.value"
           >
             {{ option.label }}
-          </option>
-        </select>
+          </button>
+        </div>
+        <button
+          type="button"
+          class="mobile-all-btn"
+          aria-label="查看全部功能"
+          @click="showMobileModuleSheet = true"
+        >
+          全部
+        </button>
       </div>
       <div class="mobile-report-shortcuts">
-        <n-button
-          type="primary"
-          class="mobile-report-shortcut"
+        <button
+          type="button"
+          class="mobile-shortcut-pill"
           @click="openSaltBattleRecords"
         >
           盐场战绩
-        </n-button>
-        <n-button
-          type="primary"
-          class="mobile-report-shortcut"
+        </button>
+        <button
+          type="button"
+          class="mobile-shortcut-pill"
           @click="openPeachBattleRecords"
         >
           蟠桃园战绩
-        </n-button>
+        </button>
       </div>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="showMobileModuleSheet"
+        class="xyzw-sheet-backdrop"
+        @click.self="showMobileModuleSheet = false"
+      >
+        <div class="xyzw-sheet-panel" role="dialog" aria-label="选择游戏功能">
+          <div class="xyzw-sheet-grabber" aria-hidden="true"></div>
+          <div class="xyzw-sheet-head">
+            <strong>选择游戏功能</strong>
+            <button type="button" class="xyzw-sheet-done" @click="showMobileModuleSheet = false">完成</button>
+          </div>
+          <div class="xyzw-sheet-grid">
+            <button
+              v-for="option in gameSectionOptions"
+              :key="option.value"
+              type="button"
+              class="xyzw-sheet-item"
+              :class="{ 'is-active': activeSection === option.value }"
+              @click="selectMobileSection(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
 
     <!-- 阵容（仅日常） -->
     <TeamFormation v-show="activeSection === 'daily'" />
@@ -254,21 +290,17 @@
           justify-content: center;
         "
       >
-        <div class="mobile-salt-selector">
-          <label for="mobile-salt-section">盐场内容</label>
-          <select
-            id="mobile-salt-section"
-            v-model="saltFieldSubTab"
-            class="mobile-navigation-select"
+        <div class="mobile-salt-selector" role="tablist" aria-label="盐场内容">
+          <button
+            v-for="option in saltFieldOptions"
+            :key="option.value"
+            type="button"
+            class="mobile-pill"
+            :class="{ 'is-active': saltFieldSubTab === option.value }"
+            @click="saltFieldSubTab = option.value"
           >
-            <option
-              v-for="option in saltFieldOptions"
-              :key="option.value"
-              :value="option.value"
-            >
-              {{ option.label }}
-            </option>
-          </select>
+            {{ option.label }}
+          </button>
         </div>
         <n-tabs
           class="desktop-salt-tabs"
@@ -660,6 +692,11 @@ const startTimer = () => {
 const ENABLE_LEGION_MATCH = false;
 const ENABLE_LEGION_SIGNIN_CARD = false;
 const ENABLE_TOOLS_TAB = true; // 工具分区开关
+const showMobileModuleSheet = ref(false);
+const selectMobileSection = (value) => {
+  activeSection.value = value;
+  showMobileModuleSheet.value = false;
+};
 const gameSectionOptions = [
   { label: "日常", value: "daily" },
   { label: "俱乐部", value: "club" },
@@ -836,17 +873,18 @@ onUnmounted(() => {
   top: 0;
   z-index: 12;
   margin: 0 0 var(--spacing-sm) 0;
-  padding: 4px var(--spacing-xs);
+  padding: 4px 10px;
   grid-column: 1 / -1;
-  background: var(--bg-primary, #ffffff);
-  border-bottom: 1px solid var(--border-light);
-  border-radius: 10px 10px 0 0;
+  background: var(--bg-primary);
+  border: 0.5px solid var(--border-light);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
   overflow: auto;
 }
 
 .section-tabs :deep(.n-tabs-tab) {
-  padding: 9px 12px !important;
-  font-weight: 600;
+  padding: 8px 12px !important;
+  font-weight: 550;
 }
 
 .section-tabs :deep(.n-tabs-pane-wrapper) {
@@ -858,23 +896,6 @@ onUnmounted(() => {
   display: none;
 }
 
-.mobile-navigation-select {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--border-light);
-  border-radius: var(--border-radius-medium);
-  color: var(--text-primary);
-  background: var(--bg-primary);
-  font: inherit;
-}
-
-.mobile-navigation-select:focus-visible {
-  outline: 2px solid var(--primary-color);
-  outline-offset: 2px;
-}
-
 @media (max-width: 768px) {
   .desktop-section-tabs {
     display: none;
@@ -883,35 +904,92 @@ onUnmounted(() => {
   .mobile-game-navigation {
     display: grid;
     grid-column: 1 / -1;
-    gap: var(--spacing-sm);
-    padding: var(--spacing-sm);
-    background: var(--bg-primary);
-    border: 1px solid var(--border-light);
-    border-radius: var(--border-radius-medium);
+    gap: 8px;
+    padding: 4px 0 2px;
   }
 
-  .mobile-game-selector,
-  .salt-field-sub-nav .mobile-salt-selector {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+  .mobile-pill-row {
+    display: flex;
     align-items: center;
-    gap: var(--spacing-sm);
+    gap: 8px;
     min-width: 0;
+  }
+
+  .mobile-pill-scroll {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-pill-scroll::-webkit-scrollbar,
+  .salt-field-sub-nav .mobile-salt-selector::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-pill {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 0 13px;
+    border: 0.5px solid var(--border-light);
+    border-radius: 999px;
+    background: var(--bg-tertiary, #f0f0f3);
     color: var(--text-secondary);
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .mobile-pill.is-active {
+    border-color: transparent;
+    background: var(--primary-color, #1d1d1f);
+    color: var(--primary-color-ink, #ffffff);
+    font-weight: 600;
+  }
+
+  .mobile-all-btn {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 0.5px solid var(--border-light);
+    border-radius: 999px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
   }
 
   .mobile-report-shortcuts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--spacing-sm);
+    gap: 8px;
   }
 
-  .mobile-report-shortcut {
-    width: 100%;
-    min-height: 44px;
-    white-space: normal;
+  .mobile-shortcut-pill {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 0.5px solid var(--border-light);
+    border-radius: 12px;
+    background: var(--bg-tertiary, #f0f0f3);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+
+  .mobile-shortcut-pill:active {
+    opacity: 0.72;
   }
 
   .salt-field-sub-nav {
@@ -919,7 +997,12 @@ onUnmounted(() => {
   }
 
   .salt-field-sub-nav .mobile-salt-selector {
+    display: flex;
     width: 100%;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .desktop-salt-tabs {
@@ -1147,5 +1230,77 @@ onUnmounted(() => {
       margin-left: auto;
     }
   }
+}
+</style>
+
+<style>
+.xyzw-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.xyzw-sheet-panel {
+  width: 100%;
+  max-height: 75vh;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--bg-secondary, #f5f5f7);
+  color: var(--text-primary, #1d1d1f);
+  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.22);
+  overflow-y: auto;
+}
+.xyzw-sheet-grabber {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: rgba(142, 142, 147, 0.42);
+}
+.xyzw-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.xyzw-sheet-head strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.xyzw-sheet-done {
+  border: 0;
+  background: transparent;
+  color: var(--text-primary, #1d1d1f);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.xyzw-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.xyzw-sheet-item {
+  min-height: 40px;
+  padding: 8px 6px;
+  border: 0.5px solid var(--border-light, rgba(0, 0, 0, 0.08));
+  border-radius: 12px;
+  background: var(--bg-primary, #ffffff);
+  color: var(--text-primary, #1d1d1f);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.xyzw-sheet-item.is-active {
+  border-color: transparent;
+  background: var(--primary-color, #1d1d1f);
+  color: var(--primary-color-ink, #ffffff);
+  font-weight: 600;
 }
 </style>

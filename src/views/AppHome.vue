@@ -1,8 +1,11 @@
 <template>
-  <n-config-provider :theme="null" :theme-overrides="themeOverrides">
+  <n-config-provider :theme="workspaceNaiveTheme" :theme-overrides="themeOverrides">
     <div
       class="hosted-page workspace-shell"
-      :class="{ 'workspace-shell--immersive': isImmersiveActive }"
+      :class="{
+        'workspace-shell--immersive': isImmersiveActive,
+        'workspace-shell--dark': isDark,
+      }"
     >
       <header v-show="!isImmersiveActive" class="workspace-header">
         <button class="workspace-brand" type="button" aria-label="返回工作台总览" @click="setTab('overview')">
@@ -11,20 +14,16 @@
           </span>
           <span class="brand-copy">
             <span class="brand-kicker">咸鱼助手</span>
-            <strong>游戏工作台</strong>
+            <strong>工作台</strong>
           </span>
         </button>
 
         <label class="account-switcher">
-          <span class="account-switcher__label">
-            当前角色
-            <i
-              v-if="selectedToken"
-              class="account-switcher__dot"
-              :class="`account-switcher__dot--${connectionTone}`"
-              aria-hidden="true"
-            ></i>
-          </span>
+          <i
+            class="account-switcher__dot"
+            :class="`account-switcher__dot--${selectedToken ? connectionTone : 'idle'}`"
+            aria-hidden="true"
+          ></i>
           <select
             :value="tokenStore.selectedTokenId"
             aria-label="选择本地游戏角色"
@@ -35,6 +34,9 @@
               {{ token.name }}{{ token.server ? ` · ${token.server}` : "" }}
             </option>
           </select>
+          <svg class="account-switcher__chevron" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </label>
 
         <nav class="desktop-tabs" aria-label="工作区导航">
@@ -48,15 +50,32 @@
             {{ tab.label }}
           </button>
         </nav>
+
+        <button
+          type="button"
+          class="theme-toggle-btn"
+          :title="isDark ? '切换到浅色模式' : '切换到深色模式'"
+          :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
+          @click="toggleTheme"
+        >
+          <svg v-if="isDark" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
       </header>
 
       <main class="workspace-main">
         <section v-show="activeTab === 'overview'" class="workspace-overview" aria-labelledby="overview-title">
           <div class="overview-heading">
             <div>
-              <p class="eyebrow">工作台</p>
-              <h1 id="overview-title">你好，{{ selectedToken?.name || "先添加一个角色" }}</h1>
-              <p>游戏、任务和账号管理集中在一个页面里。</p>
+              <h1 id="overview-title">{{ selectedToken ? "总览" : "你好，先添加一个角色" }}</h1>
+              <p class="overview-subtitle">
+                {{ selectedToken ? `${selectedToken.name}${selectedToken.server ? ` · ${selectedToken.server}` : ""}` : "游戏、任务和账号管理集中在一个页面里。" }}
+              </p>
             </div>
             <button
               v-if="selectedToken"
@@ -94,173 +113,180 @@
           </section>
 
           <template v-else>
-            <div class="overview-stats" aria-label="本机账号概况">
-              <article class="overview-stat" role="button" tabindex="0" @click="setTab('accounts')">
-                <span class="overview-stat__label">本地角色</span>
-                <strong>{{ tokenStore.gameTokens.length }}</strong>
-                <span class="overview-stat__detail">点击管理本机角色</span>
-              </article>
-              <article class="overview-stat" role="button" tabindex="0" @click="openGameFeature">
-                <span class="overview-stat__label">当前区服</span>
-                <strong class="overview-stat__server">{{ selectedToken.server || "未填写" }}</strong>
-                <span class="overview-stat__detail">{{ selectedToken.name }}</span>
-              </article>
-              <article
-                class="overview-stat overview-stat--connection"
-                role="button"
-                tabindex="0"
-                @click="handleConnectionPillClick"
-              >
-                <span class="overview-stat__label">连接状态</span>
-                <strong>{{ connectionLabel }}</strong>
-                <span class="overview-stat__detail">
-                  {{ connectionStatus === "connected" ? "已就绪，点击打开日常功能" : "点击立即建立角色连接" }}
-                </span>
-              </article>
-            </div>
-
-            <!-- 直达控制卡：当前角色今日日常 & 云端托管状态摘要 -->
-            <div class="overview-direct-grid">
-              <article class="direct-card">
-                <div class="direct-card__head">
-                  <div>
-                    <span class="direct-card__kicker">当前角色日常</span>
-                    <h3>今日活跃度 {{ overviewDailyPoint }}/100</h3>
+            <!-- Focal Activity Ring Card -->
+            <div class="overview-hero-card">
+              <div class="hero-ring-row">
+                <div class="activity-ring" aria-hidden="true">
+                  <svg viewBox="0 0 80 80">
+                    <circle class="activity-ring__track" cx="40" cy="40" r="33" />
+                    <circle
+                      class="activity-ring__fill"
+                      :class="{ 'is-full': overviewDailyPoint >= 100 }"
+                      cx="40"
+                      cy="40"
+                      r="33"
+                      :stroke-dasharray="ringCircumference"
+                      :stroke-dashoffset="ringDashOffset"
+                    />
+                  </svg>
+                  <div class="activity-ring__value">
+                    <strong>{{ overviewDailyPoint }}</strong>
+                    <span>/ 100</span>
                   </div>
-                  <span
-                    class="direct-pill"
-                    :class="overviewDailyPoint >= 100 ? 'direct-pill--success' : 'direct-pill--blue'"
-                  >
-                    {{ overviewDailyPoint >= 100 ? "今日已满" : "待补差" }}
-                  </span>
                 </div>
-                <div class="direct-progress-track" aria-hidden="true">
-                  <div
-                    class="direct-progress-fill"
-                    :class="{ 'is-full': overviewDailyPoint >= 100 }"
-                    :style="{ width: `${Math.min(100, overviewDailyPoint)}%` }"
-                  ></div>
-                </div>
-                <p class="direct-card__Status">
-                  {{
-                    quickDailyRunning
-                      ? quickDailyStep || "正在执行日常补差…"
-                      : connectionStatus === "connected"
-                        ? "连接正常，可直接执行单号一键补差或查看日常详情。"
-                        : "点击下方按钮将自动连接角色并执行日常补差。"
-                  }}
-                </p>
-                <div class="direct-card__actions">
-                  <button
-                    type="button"
-                    class="primary-button"
-                    :disabled="quickDailyRunning"
-                    @click="runQuickDailyFromOverview"
-                  >
-                    {{ quickDailyRunning ? "执行中…" : "一键日常补差" }}
-                  </button>
-                  <button
-                    type="button"
-                    class="secondary-button"
-                    @click="openGameFeature"
-                  >
-                    打开日常面板
-                  </button>
-                </div>
-              </article>
 
-              <article class="direct-card" @click="setTab('server')">
-                <div class="direct-card__head">
-                  <div>
-                    <span class="direct-card__kicker">云端服务器托管</span>
-                    <h3>
-                      {{
-                        hostedSummary.user
-                          ? `已启用 ${hostedSummary.enabledJobs} 个计划`
-                          : "未登录云端托管"
-                      }}
-                    </h3>
-                  </div>
-                  <span
-                    class="direct-pill"
-                    :class="
-                      hostedSummary.user
-                        ? hostedSummary.latestRun?.status === 'failed'
-                          ? 'direct-pill--danger'
-                          : 'direct-pill--success'
-                        : 'direct-pill--muted'
-                    "
-                  >
+                <div class="hero-ring-body">
+                  <span class="hero-kicker">今日活跃度</span>
+                  <h2 class="hero-headline">
                     {{
-                      hostedSummary.user
-                        ? hostedSummary.latestRun
-                          ? hostedRunStatusLabel(hostedSummary.latestRun.status)
-                          : "已就绪"
-                        : "离线可跑"
+                      quickDailyRunning
+                        ? quickDailyStep || "正在执行日常补差…"
+                        : overviewDailyPoint >= 100
+                          ? "今日活跃已满"
+                          : `差 ${100 - overviewDailyPoint} 点满活跃`
                     }}
-                  </span>
-                </div>
-                <p class="direct-card__Status">
-                  <template v-if="hostedSummary.user">
-                    托管账号：{{ hostedSummary.user.username }} · 已存 {{ hostedSummary.accountsCount }} 个角色
-                    <template v-if="hostedSummary.latestRun">
-                      · 最近：{{ hostedSummary.latestRun.accountName }}
-                    </template>
-                  </template>
-                  <template v-else>
-                    配置云端托管后，即使关闭手机或浏览器，服务器也会按北京时间自动执行定时任务。
-                  </template>
-                </p>
-                <div class="direct-card__actions" @click.stop>
-                  <button
-                    type="button"
-                    class="secondary-button"
-                    @click="setTab('server')"
-                  >
-                    {{ hostedSummary.user ? "管理托管计划" : "去登录 / 配置托管" }}
-                  </button>
-                </div>
-              </article>
-            </div>
-
-            <section class="quick-actions" aria-labelledby="quick-actions-title">
-              <div class="section-heading">
-                <div>
-                  <p class="eyebrow">快捷操作</p>
-                  <h2 id="quick-actions-title">接着做什么？</h2>
+                  </h2>
+                  <div class="hero-actions">
+                    <button
+                      type="button"
+                      class="primary-button"
+                      :disabled="quickDailyRunning"
+                      @click="runQuickDailyFromOverview"
+                    >
+                      {{ quickDailyRunning ? "执行中…" : "一键补差" }}
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary-button"
+                      @click="openGameFeature"
+                    >
+                      日常面板
+                    </button>
+                  </div>
                 </div>
               </div>
+
+              <div class="hero-sub-metrics">
+                <button type="button" class="hero-metric" @click="setTab('accounts')">
+                  <span class="hero-metric__label">本地角色</span>
+                  <strong class="hero-metric__value">{{ tokenStore.gameTokens.length }} 个</strong>
+                </button>
+                <button type="button" class="hero-metric" @click="openGameFeature">
+                  <span class="hero-metric__label">当前区服</span>
+                  <strong class="hero-metric__value">{{ selectedToken.server || "未填写" }}</strong>
+                </button>
+                <button type="button" class="hero-metric" @click="setTab('server')">
+                  <span class="hero-metric__label">云端托管</span>
+                  <strong class="hero-metric__value">
+                    {{ hostedSummary.user ? `${hostedSummary.enabledJobs} 启用` : "未登录" }}
+                  </strong>
+                </button>
+              </div>
+            </div>
+
+            <!-- Monochrome Minimal 4-Tile Quick Actions -->
+            <section class="quick-actions" aria-labelledby="quick-actions-title">
               <div class="quick-action-grid">
                 <button type="button" class="quick-action" @click="openGameFeature">
-                  <span class="quick-action__icon quick-action__icon--blue" aria-hidden="true">日</span>
-                  <span><strong>单号日常</strong><small>打开角色日常与俱乐部工具</small></span>
-                  <span class="quick-action__arrow" aria-hidden="true">↗</span>
+                  <span class="quick-action__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                  </span>
+                  <span class="quick-action__text">
+                    <strong>单号日常</strong>
+                    <small>日常与俱乐部</small>
+                  </span>
                 </button>
                 <button type="button" class="quick-action" @click="openTask('batch')">
-                  <span class="quick-action__icon quick-action__icon--green" aria-hidden="true">批</span>
-                  <span><strong>批量日常</strong><small>选择多个角色并运行日常任务</small></span>
-                  <span class="quick-action__arrow" aria-hidden="true">↗</span>
+                  <span class="quick-action__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  </span>
+                  <span class="quick-action__text">
+                    <strong>批量日常</strong>
+                    <small>多角色自动化</small>
+                  </span>
                 </button>
                 <button type="button" class="quick-action" @click="openTask('push')">
-                  <span class="quick-action__icon quick-action__icon--purple" aria-hidden="true">推</span>
-                  <span><strong>主线推关</strong><small>打开现有推关控制面板</small></span>
-                  <span class="quick-action__arrow" aria-hidden="true">↗</span>
+                  <span class="quick-action__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                  </span>
+                  <span class="quick-action__text">
+                    <strong>主线推关</strong>
+                    <small>自动推关控制</small>
+                  </span>
                 </button>
                 <button type="button" class="quick-action" @click="openGame('player')">
-                  <span class="quick-action__icon quick-action__icon--amber" aria-hidden="true">
+                  <span class="quick-action__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 3.8 5.2l-1 3.3a2 2 0 0 1-3.3.9L14 15h-4l-2.5 2.4a2 2 0 0 1-3.3-.9l-1-3.3A4 4 0 0 1 7 8Z"/><path d="M7 11v4m-2-2h4m7-1h.01M18 14h.01"/></svg>
                   </span>
-                  <span><strong>进入游戏</strong><small>在当前工作区打开游戏页面</small></span>
-                  <span class="quick-action__arrow" aria-hidden="true">↗</span>
+                  <span class="quick-action__text">
+                    <strong>进入游戏</strong>
+                    <small>单角色画布</small>
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Apple Inset Grouped Status List -->
+            <section class="status-section" aria-label="状态概览">
+              <h2 class="section-caption">状态</h2>
+              <div class="ios-group">
+                <button type="button" class="ios-row" @click="openTask('batch')">
+                  <span class="ios-row__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+                  </span>
+                  <span class="ios-row__body">
+                    <strong>多号批量任务</strong>
+                    <small>本机共 {{ tokenStore.gameTokens.length }} 个角色可批量调度</small>
+                  </span>
+                  <span class="ios-row__meta">{{ tokenStore.gameTokens.length }} 个</span>
+                  <svg class="ios-row__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+
+                <button type="button" class="ios-row" @click="setTab('server')">
+                  <span class="ios-row__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                  </span>
+                  <span class="ios-row__body">
+                    <strong>云端离线托管</strong>
+                    <small>
+                      <template v-if="hostedSummary.user">
+                        {{ hostedSummary.user.username }} · 已存 {{ hostedSummary.accountsCount }} 个角色
+                        <template v-if="hostedSummary.latestRun">
+                          · {{ hostedRunStatusLabel(hostedSummary.latestRun.status) }}
+                        </template>
+                      </template>
+                      <template v-else>
+                        关闭应用后按北京时间自动执行
+                      </template>
+                    </small>
+                  </span>
+                  <span
+                    class="ios-row__meta"
+                    :class="{ 'is-danger': hostedSummary.latestRun?.status === 'failed' }"
+                  >
+                    {{ hostedSummary.user ? `${hostedSummary.enabledJobs} 启用` : "去配置" }}
+                  </span>
+                  <svg class="ios-row__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+
+                <button type="button" class="ios-row" @click="setTab('accounts')">
+                  <span class="ios-row__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></svg>
+                  </span>
+                  <span class="ios-row__body">
+                    <strong>本机账号与凭据</strong>
+                    <small>管理 Token 与 BIN，仅保存在当前设备</small>
+                  </span>
+                  <span class="ios-row__meta">管理</span>
+                  <svg class="ios-row__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
               </div>
             </section>
           </template>
 
-          <aside class="runtime-note" aria-label="本机与服务器运行说明">
-            <span class="runtime-note__mark" aria-hidden="true">i</span>
-            <p>本机游戏工具需要先导入角色；服务器托管的凭据不会自动下载到本机。网页游戏操作和批量任务需保持 App 前台运行，只有服务端已启用的托管计划会在关闭应用后继续执行。</p>
-          </aside>
+          <p class="runtime-footnote">
+            网页游戏与批量任务需保持前台运行；云端托管计划在关闭应用后仍会按北京时间执行。
+          </p>
         </section>
 
         <section
@@ -274,7 +300,6 @@
             class="panel-header"
           >
             <div class="panel-heading">
-              <p class="eyebrow">{{ activeTab === 'game' ? '游戏工具' : '任务管理' }}</p>
               <h1>{{ activeTab === 'game' ? '游戏' : '任务' }}</h1>
             </div>
             <nav class="module-tabs" :aria-label="activeTab === 'game' ? '游戏页面' : '任务页面'">
@@ -299,7 +324,7 @@
               'workspace-module-host--immersive': isImmersiveActive,
             }"
           >
-            <!-- 沉浸全屏悬浮切换按钮（仅在单号/批量游戏运行画布中展示） -->
+            <!-- 沉浸全屏悬浮切换按钮 -->
             <button
               v-if="isFullBleedGameView && gameMode === 'player'"
               type="button"
@@ -332,7 +357,9 @@
               class="game-launch-state"
               aria-live="polite"
             >
-              <span class="game-launch-state__mark" aria-hidden="true">🎮</span>
+              <span class="game-launch-state__mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 3.8 5.2l-1 3.3a2 2 0 0 1-3.3.9L14 15h-4l-2.5 2.4a2 2 0 0 1-3.3-.9l-1-3.3A4 4 0 0 1 7 8Z"/><path d="M7 11v4m-2-2h4m7-1h.01M18 14h.01"/></svg>
+              </span>
               <div>
                 <h2>{{ isPreparingSingleGame ? "正在准备游戏" : "进入单角色游戏" }}</h2>
                 <p v-if="isPreparingSingleGame">正在读取当前角色的本机 BIN 数据。</p>
@@ -434,10 +461,10 @@
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path v-if="tab.id === 'overview'" d="m3.5 10 8.5-7 8.5 7v10h-6v-6h-5v6h-6z" />
-            <template v-else-if="tab.id === 'game'"><rect x="3" y="7" width="18" height="12" rx="4"/><path d="M8 10v6m-3-3h6m5-1h.01M18 14h.01"/></template>
-            <template v-else-if="tab.id === 'tasks'"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-9 4 2 2 4-4"/></template>
+            <template v-else-if="tab.id === 'game'"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></template>
+            <template v-else-if="tab.id === 'tasks'"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></template>
             <template v-else-if="tab.id === 'accounts'"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5a6.5 6.5 0 0 1 13 0V20M17 5.5a3.5 3.5 0 0 1 0 6.8M18 14a5 5 0 0 1 3.5 4.5V20"/></template>
-            <template v-else><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></template>
+            <template v-else><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></template>
           </svg>
           <span>{{ tab.label }}</span>
         </button>
@@ -447,9 +474,10 @@
 </template>
 
 <script setup>
-import { useMessage } from "naive-ui";
+import { darkTheme, useMessage } from "naive-ui";
 import { computed, defineAsyncComponent, nextTick, onMounted, provide, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useTheme } from "@/composables/useTheme";
 import { WORKSPACE_NAVIGATION_KEY } from "@/composables/useWorkspaceNavigation";
 import useIndexedDB from "@/hooks/useIndexedDB";
 import { useTokenStore } from "@/stores/tokenStore";
@@ -479,6 +507,7 @@ const route = useRoute();
 const router = useRouter();
 const message = useMessage();
 const tokenStore = useTokenStore();
+const { isDark, toggleTheme } = useTheme();
 
 const tabs = [
   { id: "overview", label: "总览" },
@@ -519,7 +548,6 @@ const isPreparingMultiGame = ref(false);
 const multiGamePreparationError = ref("");
 const gameLaunchEpoch = ref(0);
 
-// 总览页快捷补差与云端托管摘要状态
 const quickDailyRunning = ref(false);
 const quickDailyStep = ref("");
 const hostedSummary = reactive({
@@ -534,6 +562,10 @@ const overviewDailyPoint = computed(() => {
   const pt = tokenStore.selectedTokenRoleInfo?.role?.dailyTask?.dailyPoint ?? 0;
   return Math.min(100, Math.max(0, Number(pt) || 0));
 });
+const ringCircumference = 2 * Math.PI * 33;
+const ringDashOffset = computed(
+  () => ringCircumference * (1 - overviewDailyPoint.value / 100),
+);
 const connectionStatus = computed(() =>
   selectedToken.value
     ? tokenStore.getWebSocketStatus(selectedToken.value.id)
@@ -594,23 +626,53 @@ const selectedMultiGameTokens = computed(() =>
   tokenStore.gameTokens.filter((token) => multiGameSelectedIds.value.includes(token.id)),
 );
 
-const themeOverrides = {
-  common: {
-    primaryColor: "#2563eb",
-    primaryColorHover: "#1d4ed8",
-    primaryColorPressed: "#1e40af",
-    primaryColorSuppl: "#60a5fa",
-    borderRadius: "10px",
-    textColor1: "#15253f",
-    textColor2: "#354761",
-    textColor3: "#6e7c92",
-    bodyColor: "#ffffff",
-    cardColor: "#ffffff",
-    modalColor: "#ffffff",
-    popoverColor: "#ffffff",
-    inputColor: "#ffffff",
-  },
-};
+const workspaceNaiveTheme = computed(() => (isDark.value ? darkTheme : null));
+const themeOverrides = computed(() => {
+  if (isDark.value) {
+    return {
+      common: {
+        primaryColor: "#f5f5f7",
+        primaryColorHover: "#e5e5ea",
+        primaryColorPressed: "#d1d1d6",
+        primaryColorSuppl: "#479eff",
+        borderRadius: "10px",
+        textColor1: "#f5f5f7",
+        textColor2: "#c7c7cc",
+        textColor3: "#8e8e93",
+        bodyColor: "#0c0c0e",
+        cardColor: "#161618",
+        modalColor: "#161618",
+        popoverColor: "#1c1c1e",
+        inputColor: "#222226",
+        borderColor: "rgba(255, 255, 255, 0.09)",
+      },
+      Button: {
+        textColorPrimary: "#111113",
+        textColorHoverPrimary: "#111113",
+        textColorPressedPrimary: "#111113",
+        textColorFocusPrimary: "#111113",
+      },
+    };
+  }
+  return {
+    common: {
+      primaryColor: "#1d1d1f",
+      primaryColorHover: "#333336",
+      primaryColorPressed: "#000000",
+      primaryColorSuppl: "#0071e3",
+      borderRadius: "10px",
+      textColor1: "#1d1d1f",
+      textColor2: "#424245",
+      textColor3: "#86868b",
+      bodyColor: "#f5f5f7",
+      cardColor: "#ffffff",
+      modalColor: "#ffffff",
+      popoverColor: "#ffffff",
+      inputColor: "#ffffff",
+      borderColor: "rgba(0, 0, 0, 0.08)",
+    },
+  };
+});
 
 function persistWorkspaceState() {
   try {
@@ -1013,29 +1075,38 @@ provide(WORKSPACE_NAVIGATION_KEY, { navigate: workspaceNavigate });
 
 <style scoped>
 .hosted-page {
-  --hosted-bg: #f3f6fb;
+  --hosted-bg: #f5f5f7;
   --hosted-surface: #ffffff;
-  --hosted-surface-subtle: #f8fafd;
-  --hosted-ink: #15253f;
-  --hosted-ink-secondary: #354761;
-  --hosted-muted: #6e7c92;
-  --hosted-border: #e4ebf4;
-  --hosted-border-subtle: #edf1f6;
-  --hosted-primary: #2563eb;
-  --hosted-primary-hover: #1d4ed8;
-  --hosted-primary-soft: #edf3ff;
-  --hosted-success: #18794e;
-  --hosted-danger: #b42318;
-  --bg-primary: #ffffff;
-  --bg-secondary: #f3f6fb;
-  --bg-tertiary: #f8fafd;
-  --text-primary: #15253f;
-  --text-secondary: #6e7c92;
-  --border-light: #e4ebf4;
-  --primary-color: #2563eb;
-  --success-color: #18794e;
-  --warning-color: #9a6700;
-  --error-color: #b42318;
+  --hosted-surface-subtle: #f0f0f3;
+  --hosted-surface-hover: rgba(0, 0, 0, 0.035);
+  --hosted-glass: rgba(245, 245, 247, 0.84);
+  --hosted-ink: #1d1d1f;
+  --hosted-ink-secondary: #424245;
+  --hosted-muted: #86868b;
+  --hosted-border: rgba(0, 0, 0, 0.075);
+  --hosted-border-subtle: rgba(0, 0, 0, 0.05);
+  --hosted-primary: #1d1d1f;
+  --hosted-primary-ink: #ffffff;
+  --hosted-primary-hover: #333336;
+  --hosted-primary-soft: rgba(29, 29, 31, 0.07);
+  --hosted-success: #2a7e4d;
+  --hosted-success-solid: #30a46c;
+  --hosted-danger: #c4314b;
+  --hosted-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 14px rgba(0, 0, 0, 0.025);
+  --hosted-seg-bg: rgba(0, 0, 0, 0.055);
+  --hosted-seg-thumb: #ffffff;
+
+  --bg-primary: var(--hosted-surface);
+  --bg-secondary: var(--hosted-bg);
+  --bg-tertiary: var(--hosted-surface-subtle);
+  --text-primary: var(--hosted-ink);
+  --text-secondary: var(--hosted-muted);
+  --border-light: var(--hosted-border);
+  --primary-color: var(--hosted-primary);
+  --success-color: var(--hosted-success);
+  --warning-color: #9a5b13;
+  --error-color: var(--hosted-danger);
+
   box-sizing: border-box;
   display: flex;
   width: 100%;
@@ -1047,121 +1118,176 @@ provide(WORKSPACE_NAVIGATION_KEY, { navigate: workspaceNavigate });
   color-scheme: light;
   background: var(--hosted-bg);
   font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Microsoft YaHei", sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
   font-size: 15px;
   line-height: 1.5;
+  transition: background-color 0.22s ease, color 0.22s ease;
 }
+
+.hosted-page.workspace-shell--dark {
+  --hosted-bg: #0c0c0e;
+  --hosted-surface: #161618;
+  --hosted-surface-subtle: #222226;
+  --hosted-surface-hover: rgba(255, 255, 255, 0.05);
+  --hosted-glass: rgba(18, 18, 20, 0.84);
+  --hosted-ink: #f5f5f7;
+  --hosted-ink-secondary: #c7c7cc;
+  --hosted-muted: #8e8e93;
+  --hosted-border: rgba(255, 255, 255, 0.09);
+  --hosted-border-subtle: rgba(255, 255, 255, 0.06);
+  --hosted-primary: #f5f5f7;
+  --hosted-primary-ink: #111113;
+  --hosted-primary-hover: #e5e5ea;
+  --hosted-primary-soft: rgba(255, 255, 255, 0.1);
+  --hosted-success: #4cc38a;
+  --hosted-success-solid: #3fb97c;
+  --hosted-danger: #f06a78;
+  --hosted-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+  --hosted-seg-bg: rgba(255, 255, 255, 0.08);
+  --hosted-seg-thumb: #323236;
+  color-scheme: dark;
+}
+
 .hosted-page *,
 .hosted-page *::before,
 .hosted-page *::after {
   box-sizing: border-box;
 }
+
+/* Translucent Apple Frosted Glass Header */
 .workspace-header {
   position: relative;
   z-index: 12;
   display: flex;
-  min-height: 60px;
+  min-height: 56px;
   flex: 0 0 auto;
   align-items: center;
-  gap: 16px;
-  padding: 6px max(20px, calc((100vw - 1240px) / 2));
-  border-bottom: 1px solid var(--hosted-border);
-  background: #ffffff;
+  gap: 12px;
+  padding: 6px max(20px, calc((100vw - 1200px) / 2));
+  border-bottom: 0.5px solid var(--hosted-border);
+  background: var(--hosted-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
+
 .workspace-brand {
   display: flex;
   min-width: 0;
   flex: 0 0 auto;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   border: 0;
   padding: 0;
   background: transparent;
   color: var(--hosted-ink);
   cursor: pointer;
-  text-decoration: none;
 }
+
 .brand-mark {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid #f0e5ca;
-  border-radius: 11px;
-  background: #fff9eb;
+  border: 0.5px solid var(--hosted-border);
+  border-radius: 9px;
+  background: var(--hosted-surface);
 }
+
 .brand-mark img {
-  width: 27px;
-  height: 27px;
+  width: 22px;
+  height: 22px;
   object-fit: contain;
 }
+
 .brand-copy {
   display: grid;
-  gap: 1px;
+  gap: 0;
   white-space: nowrap;
   text-align: left;
 }
+
 .brand-kicker {
   color: var(--hosted-muted);
   font-size: 10px;
-  font-weight: 620;
-  letter-spacing: 0.05em;
+  font-weight: 500;
 }
+
 .brand-copy strong {
   color: var(--hosted-ink);
-  font-size: 14px;
-  font-weight: 670;
+  font-size: 13.5px;
+  font-weight: 600;
   line-height: 1.2;
 }
+
+/* Compact Capsule Role Switcher */
 .account-switcher {
-  display: flex;
-  min-width: 0;
-  max-width: min(300px, 42vw);
-  min-height: 40px;
-  flex: 0 1 250px;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1px;
-  padding: 3px 11px 4px;
-  border: 1px solid var(--hosted-border);
-  border-radius: 11px;
-  background: var(--hosted-surface-subtle);
-}
-.account-switcher__label {
+  position: relative;
   display: inline-flex;
+  min-width: 0;
+  max-width: min(260px, 46vw);
+  height: 34px;
+  flex: 0 1 220px;
   align-items: center;
-  gap: 5px;
-  color: var(--hosted-muted);
-  font-size: 10px;
-  line-height: 1.1;
+  gap: 7px;
+  padding: 0 10px 0 11px;
+  border: 0.5px solid var(--hosted-border-subtle);
+  border-radius: 999px;
+  background: var(--hosted-surface-subtle);
+  transition: background-color 0.15s ease;
 }
+
+.account-switcher:hover {
+  background: var(--hosted-surface);
+}
+
 .account-switcher__dot {
   width: 6px;
   height: 6px;
+  flex: 0 0 auto;
   border-radius: 50%;
-  background: #94a3b8;
+  background: var(--hosted-muted);
 }
+
 .account-switcher__dot--connected {
-  background: #25a56a;
+  background: var(--hosted-success-solid);
 }
+
 .account-switcher__dot--error {
-  background: #d92d20;
+  background: var(--hosted-danger);
 }
+
 .account-switcher select {
   width: 100%;
   min-width: 0;
-  padding: 0 14px 0 0;
+  padding: 0 18px 0 0;
   border: 0;
   outline: 0;
+  appearance: none;
   color: var(--hosted-ink);
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 640;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  text-overflow: ellipsis;
 }
+
+.account-switcher__chevron {
+  position: absolute;
+  right: 9px;
+  width: 13px;
+  height: 13px;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--hosted-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .desktop-tabs {
   display: flex;
   flex: 1 1 auto;
@@ -1169,421 +1295,575 @@ provide(WORKSPACE_NAVIGATION_KEY, { navigate: workspaceNavigate });
   justify-content: flex-end;
   gap: 4px;
 }
+
 .desktop-tabs button {
-  min-height: 38px;
+  min-height: 34px;
   padding: 0 13px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  border: 0;
+  border-radius: 999px;
   color: var(--hosted-muted);
   background: transparent;
   cursor: pointer;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
+
+.desktop-tabs button:hover {
+  color: var(--hosted-ink);
+}
+
 .desktop-tabs button[aria-current="page"] {
-  border-color: #dce7fb;
-  color: var(--hosted-primary);
+  color: var(--hosted-ink);
   background: var(--hosted-primary-soft);
+  font-weight: 600;
 }
+
+.theme-toggle-btn {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 0.5px solid var(--hosted-border-subtle);
+  border-radius: 999px;
+  background: var(--hosted-surface-subtle);
+  color: var(--hosted-ink-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-toggle-btn:hover {
+  color: var(--hosted-ink);
+  background: var(--hosted-surface);
+}
+
+.theme-toggle-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Main Stage */
 .workspace-main {
   position: relative;
-  width: min(1240px, 100%);
+  width: min(1200px, 100%);
   min-height: 0;
   flex: 1 1 auto;
   align-self: center;
   overflow: hidden;
 }
+
 .workspace-shell--immersive .workspace-main {
   width: 100%;
   max-width: none;
 }
+
 .workspace-overview {
   width: 100%;
   height: 100%;
   min-height: 0;
+  max-width: 820px;
+  margin: 0 auto;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 24px 28px 34px;
+  padding: 24px 24px 36px;
   overscroll-behavior: contain;
 }
+
 .overview-heading {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   margin-bottom: 18px;
 }
-.eyebrow {
-  margin: 0 0 4px;
-  color: var(--hosted-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
+
 .overview-heading h1,
 .panel-heading h1 {
   margin: 0;
   color: var(--hosted-ink);
-  font-size: clamp(22px, 2.8vw, 30px);
-  font-weight: 680;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
+  font-size: clamp(24px, 2.6vw, 28px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
-.overview-heading p:last-child {
-  margin: 6px 0 0;
+
+.overview-subtitle {
+  margin: 4px 0 0;
   color: var(--hosted-muted);
   font-size: 13px;
 }
+
 .connection-pill {
   display: inline-flex;
-  min-height: 34px;
+  height: 30px;
   flex: 0 0 auto;
   align-items: center;
-  gap: 7px;
-  padding: 0 12px;
-  border: 1px solid var(--hosted-border);
+  gap: 6px;
+  padding: 0 11px;
+  border: 0.5px solid var(--hosted-border);
   border-radius: 999px;
-  color: var(--hosted-ink-secondary);
+  color: var(--hosted-muted);
   background: var(--hosted-surface);
   font: inherit;
   font-size: 12px;
-  font-weight: 640;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
+
 .connection-pill > span {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #94a3b8;
+  background: var(--hosted-muted);
 }
-.connection-pill--connected {
-  border-color: #cce9d8;
-  color: #18794e;
-  background: #f0faf4;
-}
+
 .connection-pill--connected > span {
-  background: #25a56a;
+  background: var(--hosted-success-solid);
 }
+
 .connection-pill--error {
-  border-color: #f2cfcc;
-  color: #b42318;
-  background: #fff6f5;
+  color: var(--hosted-danger);
 }
+
 .connection-pill--error > span {
-  background: #d92d20;
+  background: var(--hosted-danger);
 }
-.overview-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+
+/* Focal Activity Ring Hero Card */
+.overview-hero-card {
+  padding: 20px;
+  border: 0.5px solid var(--hosted-border-subtle);
+  border-radius: 22px;
+  background: var(--hosted-surface);
+  box-shadow: var(--hosted-shadow);
   margin-bottom: 16px;
 }
-.overview-stat {
-  display: grid;
-  min-height: 104px;
-  align-content: start;
-  gap: 5px;
-  padding: 14px 16px;
-  border: 1px solid var(--hosted-border);
-  border-radius: 15px;
-  background: var(--hosted-surface);
-  box-shadow: 0 4px 14px rgba(21, 37, 63, 0.035);
-  cursor: pointer;
-  transition: transform 140ms ease, border-color 140ms ease;
+
+.hero-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
 }
-.overview-stat:hover {
-  transform: translateY(-1px);
-  border-color: #bfd2fb;
+
+.activity-ring {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.overview-stat__label,
-.overview-stat__detail {
-  color: var(--hosted-muted);
-  font-size: 12px;
+
+.activity-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
 }
-.overview-stat strong {
-  overflow: hidden;
-  color: var(--hosted-ink);
-  font-size: 24px;
-  font-weight: 680;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+.activity-ring__track {
+  fill: none;
+  stroke: var(--hosted-surface-subtle);
+  stroke-width: 6;
 }
-.overview-stat .overview-stat__server {
-  font-size: 18px;
+
+.activity-ring__fill {
+  fill: none;
+  stroke: var(--hosted-ink);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
 }
-.overview-stat--connection strong {
-  font-size: 18px;
+
+.activity-ring__fill.is-full {
+  stroke: var(--hosted-success-solid);
 }
-.overview-direct-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 22px;
-}
-.direct-card {
+
+.activity-ring__value {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 16px 18px;
-  border: 1px solid var(--hosted-border);
-  border-radius: 15px;
-  background: var(--hosted-surface);
-  box-shadow: 0 4px 14px rgba(21, 37, 63, 0.035);
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
 }
-.direct-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+
+.activity-ring__value strong {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--hosted-ink);
 }
-.direct-card__kicker {
+
+.activity-ring__value span {
+  font-size: 10px;
+  color: var(--hosted-muted);
+  margin-top: 2px;
+}
+
+.hero-ring-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hero-kicker {
   display: block;
   color: var(--hosted-muted);
-  font-size: 11px;
-  font-weight: 650;
+  font-size: 11.5px;
+  font-weight: 500;
 }
-.direct-card__head h3 {
-  margin: 2px 0 0;
+
+.hero-headline {
+  margin: 3px 0 12px;
   color: var(--hosted-ink);
   font-size: 16px;
-  font-weight: 670;
+  font-weight: 550;
+  line-height: 1.3;
 }
-.direct-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.direct-pill--blue {
-  color: var(--hosted-primary);
-  background: var(--hosted-primary-soft);
-}
-.direct-pill--success {
-  color: var(--hosted-success);
-  background: #e8f5ee;
-}
-.direct-pill--danger {
-  color: var(--hosted-danger);
-  background: #fff0ee;
-}
-.direct-pill--muted {
-  color: var(--hosted-muted);
-  background: var(--hosted-surface-subtle);
-  border: 1px solid var(--hosted-border);
-}
-.direct-progress-track {
-  width: 100%;
-  height: 7px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #edf1f7;
-}
-.direct-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--hosted-primary);
-  transition: width 240ms ease;
-}
-.direct-progress-fill.is-full {
-  background: #10b981;
-}
-.direct-card__Status {
-  margin: 0;
-  color: var(--hosted-muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.direct-card__actions {
+
+.hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 2px;
 }
-.section-heading {
+
+.hero-sub-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 0.5px solid var(--hosted-border);
+}
+
+.hero-metric {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 2px 12px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
 }
-.section-heading h2 {
-  margin: 0;
+
+.hero-metric:first-child {
+  padding-left: 0;
+}
+
+.hero-metric + .hero-metric {
+  border-left: 0.5px solid var(--hosted-border);
+}
+
+.hero-metric__label {
+  color: var(--hosted-muted);
+  font-size: 11px;
+}
+
+.hero-metric__value {
   color: var(--hosted-ink);
-  font-size: 18px;
-  font-weight: 660;
+  font-size: 14px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
+/* Monochrome 4-Tile Quick Actions */
+.quick-actions {
+  margin-bottom: 20px;
+}
+
 .quick-action-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+
 .quick-action {
-  display: grid;
-  min-width: 0;
-  min-height: 76px;
-  grid-template-columns: 40px minmax(0, 1fr) 16px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 11px;
-  padding: 12px 14px;
-  border: 1px solid var(--hosted-border);
-  border-radius: 14px;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 10px;
+  border: 0.5px solid var(--hosted-border-subtle);
+  border-radius: 16px;
   color: var(--hosted-ink);
   background: var(--hosted-surface);
+  box-shadow: var(--hosted-shadow);
   cursor: pointer;
-  text-align: left;
-  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  text-align: center;
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
-.quick-action:hover,
-.quick-action:focus-visible {
+
+.quick-action:hover {
   transform: translateY(-1px);
-  border-color: rgba(37, 99, 235, 0.4);
-  box-shadow: 0 6px 18px rgba(21, 37, 63, 0.07);
-  outline: none;
 }
+
+.quick-action:active {
+  transform: scale(0.97);
+}
+
 .quick-action__icon {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   place-items: center;
-  border-radius: 12px;
-  font-size: 15px;
-  font-weight: 680;
+  border-radius: 999px;
+  color: var(--hosted-ink);
+  background: var(--hosted-surface-subtle);
 }
+
 .quick-action__icon svg {
-  width: 22px;
-  height: 22px;
+  width: 17px;
+  height: 17px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.7;
+  stroke-width: 1.8;
 }
-.quick-action__icon--blue { color: #2563eb; background: #edf3ff; }
-.quick-action__icon--green { color: #18794e; background: #e8f5ee; }
-.quick-action__icon--purple { color: #6941c6; background: #f3efff; }
-.quick-action__icon--amber { color: #9a6700; background: #fff4d6; }
-.quick-action > span:nth-child(2) {
+
+.quick-action__text {
   display: grid;
-  min-width: 0;
-  gap: 2px;
+  gap: 1px;
 }
+
 .quick-action strong {
   color: var(--hosted-ink);
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 12.5px;
+  font-weight: 550;
 }
+
 .quick-action small {
-  overflow: hidden;
   color: var(--hosted-muted);
   font-size: 11px;
-  line-height: 1.4;
-  text-overflow: ellipsis;
 }
-.quick-action__arrow {
-  color: var(--hosted-primary);
-  font-size: 16px;
+
+/* Apple Inset Grouped List */
+.status-section {
+  margin-bottom: 18px;
 }
-.runtime-note {
+
+.section-caption {
+  margin: 0 0 8px 10px;
+  color: var(--hosted-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.ios-group {
+  background: var(--hosted-surface);
+  border: 0.5px solid var(--hosted-border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--hosted-shadow);
+  overflow: hidden;
+}
+
+.ios-row {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 20px;
-  padding: 12px 14px;
-  border: 1px solid #dbe7fb;
-  border-radius: 13px;
-  background: #f8faff;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--hosted-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
 }
-.runtime-note__mark {
+
+.ios-row:hover,
+.ios-row:active {
+  background: var(--hosted-surface-hover);
+}
+
+.ios-row + .ios-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 54px;
+  right: 0;
+  height: 0.5px;
+  background: var(--hosted-border);
+}
+
+.ios-row__icon {
   display: grid;
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 50%;
-  color: var(--hosted-primary);
-  background: var(--hosted-primary-soft);
-  font-size: 12px;
-  font-weight: 700;
-}
-.runtime-note p {
-  margin: 0;
+  border-radius: 8px;
+  background: var(--hosted-surface-subtle);
   color: var(--hosted-ink-secondary);
-  font-size: 11px;
-  line-height: 1.55;
 }
+
+.ios-row__icon svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ios-row__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.ios-row__body strong {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--hosted-ink);
+}
+
+.ios-row__body small {
+  font-size: 11.5px;
+  color: var(--hosted-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ios-row__meta {
+  font-size: 12px;
+  color: var(--hosted-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ios-row__meta.is-danger {
+  color: var(--hosted-danger);
+  font-weight: 500;
+}
+
+.ios-row__chevron {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: var(--hosted-muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+
+.runtime-footnote {
+  margin: 0 10px;
+  color: var(--hosted-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
 .empty-account-card {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto;
   align-items: center;
   gap: 15px;
   padding: 20px;
-  border: 1px solid var(--hosted-border);
-  border-radius: 16px;
+  border: 0.5px solid var(--hosted-border-subtle);
+  border-radius: 18px;
   background: var(--hosted-surface);
+  box-shadow: var(--hosted-shadow);
 }
+
 .empty-account-card__mark {
   display: grid;
   width: 42px;
   height: 42px;
   place-items: center;
-  border-radius: 13px;
-  color: var(--hosted-primary);
-  background: var(--hosted-primary-soft);
+  border-radius: 12px;
+  color: var(--hosted-ink);
+  background: var(--hosted-surface-subtle);
 }
+
 .empty-account-card__mark svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.8;
 }
+
 .empty-account-card h2 {
   margin: 0 0 4px;
   color: var(--hosted-ink);
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 600;
 }
+
 .empty-account-card p {
   margin: 0;
   color: var(--hosted-muted);
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* Buttons */
 .primary-button,
 .secondary-button {
-  min-height: 38px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0.5px solid transparent;
+  border-radius: 999px;
   cursor: pointer;
   font: inherit;
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: 550;
   white-space: nowrap;
+  transition: opacity 0.15s ease, transform 0.12s ease;
 }
+
 .primary-button {
-  color: #fff;
+  color: var(--hosted-primary-ink);
   background: var(--hosted-primary);
 }
-.primary-button:hover:not(:disabled) { background: var(--hosted-primary-hover); }
-.primary-button:disabled { opacity: 0.55; cursor: not-allowed; }
-.secondary-button {
-  border-color: var(--hosted-border);
-  color: var(--hosted-ink);
-  background: var(--hosted-surface);
+
+.primary-button:hover:not(:disabled) {
+  opacity: 0.88;
 }
-.secondary-button:hover:not(:disabled) {
-  border-color: #bfd2fb;
+
+.primary-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.primary-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.secondary-button {
+  color: var(--hosted-ink);
   background: var(--hosted-surface-subtle);
 }
+
+.secondary-button:hover:not(:disabled) {
+  opacity: 0.8;
+}
+
+/* Panels & Apple Segmented Control */
 .workspace-panel {
   display: flex;
   width: 100%;
@@ -1593,65 +1873,74 @@ provide(WORKSPACE_NAVIGATION_KEY, { navigate: workspaceNavigate });
   padding: 14px 20px 18px;
   overflow: hidden;
 }
+
 .workspace-panel--immersive {
   padding: 0 !important;
 }
+
 .panel-header {
   display: flex;
-  min-height: 44px;
+  min-height: 40px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
-.panel-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+
+.panel-heading h1 {
+  font-size: 20px;
 }
-.panel-heading .eyebrow { margin: 0; }
-.panel-heading h1 { font-size: 20px; }
+
 .module-tabs {
-  display: flex;
+  display: inline-flex;
   max-width: 100%;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
+  gap: 2px;
+  padding: 3px;
   overflow-x: auto;
-  border: 1px solid var(--hosted-border);
-  border-radius: 12px;
-  background: var(--hosted-surface);
+  border-radius: 10px;
+  background: var(--hosted-seg-bg);
   scrollbar-width: none;
 }
-.module-tabs::-webkit-scrollbar { display: none; }
+
+.module-tabs::-webkit-scrollbar {
+  display: none;
+}
+
 .module-tabs button {
-  min-height: 36px;
+  min-height: 30px;
   flex: 0 0 auto;
   padding: 0 13px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   color: var(--hosted-muted);
   background: transparent;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
-  font-weight: 630;
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
+
 .module-tabs button[aria-pressed="true"] {
-  color: var(--hosted-primary);
-  background: var(--hosted-primary-soft);
+  color: var(--hosted-ink);
+  background: var(--hosted-seg-thumb);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
+
 .workspace-module-host {
   position: relative;
   min-height: 0;
   flex: 1 1 auto;
-  border: 1px solid var(--hosted-border);
-  border-radius: 15px;
+  border: 0.5px solid var(--hosted-border-subtle);
+  border-radius: 16px;
   background: var(--hosted-surface);
+  box-shadow: var(--hosted-shadow);
 }
+
 .workspace-module-host--scroller {
   overflow-x: hidden;
   overflow-y: auto;
@@ -1659,43 +1948,46 @@ provide(WORKSPACE_NAVIGATION_KEY, { navigate: workspaceNavigate });
   overscroll-behavior: contain;
   touch-action: auto;
 }
+
 .workspace-module-host--bleed {
   overflow: hidden;
 }
+
 .workspace-module-host--immersive {
   border: 0;
   border-radius: 0;
+  box-shadow: none;
 }
+
 .immersive-toggle-btn {
   position: absolute;
   top: 10px;
   right: 12px;
   z-index: 25;
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 0.5px solid rgba(255, 255, 255, 0.22);
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.68);
-  backdrop-filter: blur(8px);
+  background: rgba(20, 20, 22, 0.72);
+  backdrop-filter: blur(12px);
   color: #ffffff;
   font: inherit;
   font-size: 12px;
-  font-weight: 620;
+  font-weight: 500;
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
-.immersive-toggle-btn:hover {
-  background: rgba(15, 23, 42, 0.85);
-}
+
 .workspace-module-host :deep(.workspace-embedded-module) {
   min-width: 0;
   min-height: 100%;
   height: auto;
 }
+
 .workspace-module-host--bleed :deep(.workspace-embedded-module) {
   height: 100%;
   min-height: 0;
 }
+
 .module-empty-state {
   display: grid;
   min-height: 250px;
@@ -1705,176 +1997,284 @@ provide(WORKSPACE_NAVIGATION_KEY, { navigate: workspaceNavigate });
   padding: 24px;
   text-align: center;
 }
+
 .module-empty-state__symbol {
   display: grid;
   width: 42px;
   height: 42px;
   place-items: center;
-  border-radius: 14px;
-  color: var(--hosted-primary);
-  background: var(--hosted-primary-soft);
-  font-size: 26px;
+  border-radius: 999px;
+  color: var(--hosted-ink);
+  background: var(--hosted-surface-subtle);
+  font-size: 22px;
 }
+
 .module-empty-state h2 {
   margin: 2px 0 0;
   color: var(--hosted-ink);
-  font-size: 17px;
+  font-size: 16px;
 }
+
 .module-empty-state p {
   margin: 0 0 4px;
   color: var(--hosted-muted);
   font-size: 12px;
 }
+
 .game-launch-state,
 .multi-game-launch-setup {
   display: flex;
-  min-height: 180px;
+  min-height: 170px;
   flex: 0 0 auto;
   align-items: center;
   gap: 14px;
-  margin: 12px;
+  margin: 14px;
   padding: 18px;
-  border: 1px solid var(--hosted-border);
-  border-radius: 14px;
+  border: 0.5px solid var(--hosted-border);
+  border-radius: 16px;
   color: var(--hosted-ink);
-  background: #fff;
+  background: var(--hosted-surface);
 }
+
 .game-launch-state__mark {
   display: grid;
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 13px;
-  background: var(--hosted-primary-soft);
+  border-radius: 12px;
+  background: var(--hosted-surface-subtle);
+  color: var(--hosted-ink);
 }
+
+.game-launch-state__mark svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
 .game-launch-state h2,
-.multi-game-launch-setup h2 { margin: 0; font-size: 16px; }
+.multi-game-launch-setup h2 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
 .game-launch-state p,
-.multi-game-launch-setup p { margin: 5px 0 0; color: var(--hosted-muted); font-size: 12px; line-height: 1.5; }
+.multi-game-launch-setup p {
+  margin: 4px 0 0;
+  color: var(--hosted-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .game-launch-state button {
-  min-height: 42px;
+  min-height: 36px;
   flex: 0 0 auto;
   margin-left: auto;
-  padding: 0 16px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 10px;
-  color: #fff;
+  border-radius: 999px;
+  color: var(--hosted-primary-ink);
   background: var(--hosted-primary);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
-  font-weight: 630;
+  font-weight: 550;
 }
-.game-launch-state button:disabled { opacity: .6; cursor: wait; }
-.multi-game-launch-setup { align-items: stretch; flex-direction: column; }
-.multi-game-setup-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-.multi-game-setup-actions { display: flex; align-items: center; gap: 10px; }
-.multi-game-count { color: var(--hosted-primary); font-size: 12px; font-weight: 650; }
+
+.game-launch-state button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.multi-game-launch-setup {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.multi-game-setup-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.multi-game-setup-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.multi-game-count {
+  color: var(--hosted-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .text-action-btn {
   padding: 2px 6px;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--hosted-primary);
+  color: var(--hosted-ink);
   font: inherit;
   font-size: 12px;
-  font-weight: 630;
+  font-weight: 550;
   cursor: pointer;
 }
-.text-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.multi-game-account-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+
+.text-action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.multi-game-account-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .multi-game-account-list label {
   display: flex;
   min-width: 0;
-  min-height: 46px;
+  min-height: 44px;
   align-items: center;
   gap: 9px;
-  padding: 8px 11px;
-  border: 1px solid var(--hosted-border);
-  border-radius: 10px;
-  background: #fff;
+  padding: 8px 12px;
+  border: 0.5px solid var(--hosted-border);
+  border-radius: 12px;
+  background: var(--hosted-surface);
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
+
 .multi-game-account-list label.is-checked {
-  border-color: #93bbf9;
+  border-color: var(--hosted-ink);
   background: var(--hosted-primary-soft);
 }
-.multi-game-account-list input { width: 17px; height: 17px; accent-color: var(--hosted-primary); }
-.multi-game-account-list__name { min-width: 0; flex: 1 1 auto; overflow: hidden; color: var(--hosted-ink); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.multi-game-account-list small { color: var(--hosted-muted); font-size: 11px; white-space: nowrap; }
-.multi-game-launch-setup > .primary-button { align-self: flex-start; min-height: 44px; }
-.game-launch-error { color: var(--hosted-danger) !important; }
-@media (max-width: 600px) {
-  .game-launch-state { align-items: flex-start; flex-wrap: wrap; margin: 8px; padding: 15px; }
-  .game-launch-state > div { flex: 1 1 calc(100% - 60px); }
-  .game-launch-state button { width: 100%; margin-left: 0; }
-  .multi-game-launch-setup { margin: 8px; padding: 14px; }
-  .multi-game-account-list { grid-template-columns: minmax(0,1fr); }
-  .multi-game-launch-setup > .primary-button { align-self: stretch; }
+
+.multi-game-account-list input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--hosted-primary);
 }
-.mobile-tabs { display: none; }
+
+.multi-game-account-list__name {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--hosted-ink);
+  font-size: 13px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-game-account-list small {
+  color: var(--hosted-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.multi-game-launch-setup > .primary-button {
+  align-self: flex-start;
+  min-height: 38px;
+}
+
+.game-launch-error {
+  color: var(--hosted-danger) !important;
+}
+
+.mobile-tabs {
+  display: none;
+}
+
 @media (max-width: 900px) {
-  .workspace-header { gap: 10px; padding-right: 14px; padding-left: 14px; }
-  .desktop-tabs button { padding: 0 9px; }
+  .workspace-header {
+    gap: 10px;
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+  .desktop-tabs button {
+    padding: 0 10px;
+  }
 }
+
 @media (max-width: 760px) {
   .workspace-header {
-    min-height: 52px;
+    min-height: 50px;
     gap: 8px;
-    padding: 6px 12px;
+    padding: 6px 14px;
   }
-  .brand-mark { width: 32px; height: 32px; border-radius: 10px; }
-  .brand-mark img { width: 24px; height: 24px; }
-  .brand-copy { gap: 0; }
-  .brand-kicker { display: none; }
-  .brand-copy strong { font-size: 13px; }
+  .brand-copy {
+    display: none;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .brand-mark img {
+    width: 20px;
+    height: 20px;
+  }
   .account-switcher {
     max-width: none;
-    min-height: 36px;
-    flex: 1 1 150px;
-    padding: 2px 9px;
+    flex: 1 1 auto;
+    height: 32px;
   }
-  .account-switcher__label { font-size: 9px; }
-  .account-switcher select { font-size: 12px; }
-  .desktop-tabs { display: none; }
-  .workspace-main { width: 100%; }
-  .workspace-overview { padding: 16px 14px 20px; }
-  .workspace-panel {
-    padding: 8px 10px 8px;
+  .desktop-tabs {
+    display: none;
+  }
+  .theme-toggle-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .workspace-main {
+    width: 100%;
+  }
+  .workspace-overview {
+    padding: 14px 16px 24px;
+  }
+  .overview-heading {
+    margin-bottom: 14px;
+  }
+  .overview-hero-card {
+    padding: 16px;
+    border-radius: 20px;
+  }
+  .hero-ring-row {
+    gap: 16px;
+  }
+  .activity-ring {
+    width: 70px;
+    height: 70px;
+  }
+  .hero-headline {
+    font-size: 14.5px;
+    margin-bottom: 10px;
+  }
+  .quick-action-grid {
     gap: 8px;
   }
-  .overview-heading { align-items: flex-start; gap: 8px; margin-bottom: 14px; }
-  .overview-heading h1 { max-width: 23ch; font-size: 21px; }
-  .overview-heading p:last-child { font-size: 12px; }
-  .connection-pill { min-height: 30px; gap: 5px; padding: 0 10px; font-size: 11px; }
-  .overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-  .overview-stat { min-height: 88px; padding: 12px; border-radius: 13px; }
-  .overview-stat--connection { grid-column: 1 / -1; min-height: 74px; }
-  .overview-stat strong { font-size: 20px; }
-  .overview-stat .overview-stat__server { font-size: 16px; }
-  .overview-direct-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
-  .direct-card { padding: 13px 14px; }
-  .direct-card__actions button { flex: 1 1 auto; }
-  .quick-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .quick-action { min-height: 68px; grid-template-columns: 34px minmax(0, 1fr); gap: 9px; padding: 11px; border-radius: 12px; }
-  .quick-action__arrow { display: none; }
-  .quick-action__icon { width: 34px; height: 34px; border-radius: 10px; font-size: 14px; }
-  .quick-action strong { font-size: 13px; }
-  .quick-action small { font-size: 10px; white-space: normal; }
-  .runtime-note { margin-top: 16px; padding: 10px 11px; }
-  .runtime-note p { font-size: 10px; }
-  .empty-account-card { grid-template-columns: 36px minmax(0, 1fr); gap: 11px; padding: 15px; }
-  .empty-account-card__mark { width: 36px; height: 36px; }
-  .empty-account-card h2 { font-size: 14px; }
-  .empty-account-card p { font-size: 11px; }
-  .empty-account-card .primary-button,
-  .empty-account-card .secondary-button { grid-column: 1 / -1; justify-self: stretch; }
+  .quick-action {
+    padding: 12px 6px;
+    border-radius: 15px;
+  }
+  .quick-action small {
+    display: none;
+  }
+  .workspace-panel {
+    padding: 8px 12px 10px;
+    gap: 8px;
+  }
   .panel-header {
     min-height: 0;
     margin: 0;
-    padding: 0;
   }
   .panel-heading {
     display: none;
@@ -1884,50 +2284,84 @@ provide(WORKSPACE_NAVIGATION_KEY, { navigate: workspaceNavigate });
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    padding: 3px;
-    border-radius: 11px;
   }
   .module-tabs button {
-    min-height: 36px;
+    min-height: 32px;
     padding: 0 8px;
-    font-size: 12.5px;
     text-align: center;
   }
   .workspace-module-host {
-    border-radius: 13px;
+    border-radius: 14px;
   }
+  .empty-account-card {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 11px;
+    padding: 15px;
+  }
+  .empty-account-card .primary-button,
+  .empty-account-card .secondary-button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  .game-launch-state {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin: 10px;
+    padding: 15px;
+  }
+  .game-launch-state > div {
+    flex: 1 1 calc(100% - 60px);
+  }
+  .game-launch-state button {
+    width: 100%;
+    margin-left: 0;
+  }
+  .multi-game-launch-setup {
+    margin: 10px;
+    padding: 14px;
+  }
+  .multi-game-account-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .multi-game-launch-setup > .primary-button {
+    align-self: stretch;
+  }
+
+  /* Translucent Frosted Glass iOS Bottom Tab Bar */
   .mobile-tabs {
     z-index: 50;
     display: grid;
-    min-height: 58px;
+    min-height: 54px;
     flex: 0 0 auto;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: stretch;
-    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--hosted-border);
-    background: #ffffff;
-    box-shadow: 0 -4px 16px rgba(21, 37, 63, 0.055);
+    padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+    border-top: 0.5px solid var(--hosted-border);
+    background: var(--hosted-glass);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
   }
   .mobile-tabs button {
     display: grid;
     min-width: 0;
-    min-height: 48px;
+    min-height: 44px;
     align-content: center;
     justify-items: center;
     gap: 2px;
-    padding: 2px 3px;
+    padding: 2px;
     border: 0;
-    border-radius: 11px;
+    border-radius: 10px;
     color: var(--hosted-muted);
     background: transparent;
     cursor: pointer;
     font: inherit;
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 10.5px;
+    font-weight: 500;
+    transition: color 0.15s ease;
   }
   .mobile-tabs button[aria-current="page"] {
-    color: var(--hosted-primary);
-    background: var(--hosted-primary-soft);
+    color: var(--hosted-ink);
+    font-weight: 600;
   }
   .mobile-tabs svg {
     width: 20px;
@@ -1936,19 +2370,7 @@ provide(WORKSPACE_NAVIGATION_KEY, { navigate: workspaceNavigate });
     stroke: currentColor;
     stroke-linecap: round;
     stroke-linejoin: round;
-    stroke-width: 1.7;
+    stroke-width: 1.8;
   }
-}
-@media (max-width: 380px) {
-  .workspace-header { padding-right: 10px; padding-left: 10px; gap: 6px; }
-  .brand-mark { width: 30px; height: 30px; }
-  .brand-mark img { width: 23px; height: 23px; }
-  .workspace-brand { gap: 6px; }
-  .brand-copy strong { font-size: 12px; }
-  .workspace-overview { padding-right: 11px; padding-left: 11px; }
-  .workspace-panel { padding: 6px 8px; }
-  .quick-action-grid { grid-template-columns: minmax(0, 1fr); }
-  .mobile-tabs { padding-right: 3px; padding-left: 3px; }
-  .mobile-tabs button { font-size: 10px; }
 }
 </style>

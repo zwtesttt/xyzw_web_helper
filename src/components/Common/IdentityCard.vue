@@ -662,7 +662,7 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 <style scoped lang="scss">
 .loading {
   text-align: center;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: var(--font-size-sm);
   height: 80px;
   line-height: 80px;
@@ -675,18 +675,19 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 .identity-card.embedded {
   width: 100%;
   position: relative;
-  background: var(--bg-primary, #ffffff);
-  border-radius: 14px;
-  padding: 12px 14px;
-  box-shadow: 0 2px 10px rgba(21, 37, 63, 0.04);
-  border: 1px solid var(--border-light, #e4ebf4);
+  background: var(--bg-primary);
+  border-radius: 18px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-sm);
+  border: 0.5px solid var(--border-light);
 }
 
 .identity-overlay {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: transparent;
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(4px);
 }
 
 .identity-card {
@@ -694,9 +695,10 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
   top: 0;
   width: 360px;
   background: var(--bg-primary);
-  border-radius: var(--border-radius-xl);
+  border: 0.5px solid var(--border-light);
+  border-radius: 20px;
   padding: var(--spacing-lg);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-lg);
 }
 
 /* 下落动画 */
@@ -730,17 +732,16 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 .strap-tape {
   width: 22px;
   height: 56px;
-  background: linear-gradient(180deg, #f59e0b, #fbbf24);
+  background: var(--bg-tertiary);
+  border: 0.5px solid var(--border-medium);
   border-radius: 6px;
-  box-shadow: inset 0 -4px rgba(0, 0, 0, 0.15);
 }
 
 .strap-buckle {
   width: 36px;
   height: 18px;
-  background: #6b4f2a;
+  background: var(--text-secondary);
   border-radius: 9px;
-  box-shadow: inset 0 -2px rgba(0, 0, 0, 0.2);
 }
 
 .card-header {
@@ -758,13 +759,14 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 
 .info h3 {
   margin: 0;
+  color: var(--text-primary);
   font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
+  font-weight: 600;
 }
 
 .info p {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: var(--font-size-sm);
 }
 
@@ -774,13 +776,15 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
   border: none;
   font-size: 16px;
   cursor: pointer;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 
 .role-profile-header {
   position: relative;
-  border-radius: 11px;
-  padding: 10px 12px;
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--bg-tertiary);
+  border: 0.5px solid var(--border-light);
   overflow: hidden;
 }
 
@@ -801,9 +805,9 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 .role-avatar {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: 12px;
   object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.7);
+  border: 0.5px solid var(--border-medium);
 }
 
 .role-info-section {
@@ -812,8 +816,10 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 }
 
 .role-name {
-  font-weight: 650;
+  font-weight: 600;
   font-size: 15px;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -827,8 +833,9 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 }
 
 .role-stats {
-  color: var(--text-secondary);
-  font-size: 12px;
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -845,22 +852,27 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
   margin-top: 4px;
-  font-weight: var(--font-weight-medium);
+  font-weight: 500;
 }
 
 .resources-expand-btn {
   flex: 0 0 auto;
   min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid rgba(21, 37, 63, 0.14);
+  padding: 0 12px;
+  border: 0.5px solid var(--border-medium);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-  color: #15253f;
+  background: var(--bg-primary);
+  color: var(--text-primary);
   font: inherit;
   font-size: 12px;
-  font-weight: 620;
+  font-weight: 550;
   cursor: pointer;
   white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.resources-expand-btn:hover {
+  opacity: 0.8;
 }
 
 @media (max-width: 768px) {
@@ -887,7 +899,7 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
   }
 
   .res-item {
-    padding: 6px 10px;
+    padding: 7px 10px;
     min-height: 36px;
     flex-direction: row;
     align-items: center;
@@ -905,86 +917,22 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 }
 
 .glow-border {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--border-radius-large);
-  background: linear-gradient(
-    45deg,
-    rgba(102, 126, 234, 0.4),
-    rgba(118, 75, 162, 0.4),
-    rgba(254, 202, 87, 0.4),
-    rgba(102, 126, 234, 0.4)
-  );
-  background-size: 300% 300%;
-  opacity: 0.6;
-  z-index: 1;
-  animation: glowAnimation 6s ease-in-out infinite;
-}
-
-@keyframes glowAnimation {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
-.rank-beginner .role-profile-header {
-  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
-}
-
-.rank-known .role-profile-header {
-  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-}
-
-.rank-veteran .role-profile-header {
-  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-}
-
-.rank-master .role-profile-header {
-  background: linear-gradient(135deg, #e9d5ff 0%, #ddd6fe 100%);
-}
-
-.rank-hero .role-profile-header {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-}
-
-.rank-overlord .role-profile-header {
-  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
-}
-
-.rank-supreme .role-profile-header {
-  background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);
-}
-
-.rank-emperor .role-profile-header {
-  background: linear-gradient(135deg, #fee2e2 0%, #dc2626 20%);
-}
-
-.rank-legend .role-profile-header {
-  background: linear-gradient(135deg, #ede9fe 0%, #7c3aed 30%);
-}
-
-.rank-infinite .role-profile-header {
-  background: linear-gradient(135deg, #fef3c7 0%, #fbbf24 30%, #f59e0b 100%);
+  display: none;
 }
 
 .resources {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
   --res-item-height: 38px;
 }
 
 .res-item {
-  background: var(--bg-primary, #ffffff);
-  border: 1px solid var(--border-light, #e4ebf4);
-  border-radius: 9px;
-  padding: 6px 10px;
+  background: var(--bg-tertiary);
+  border: 0.5px solid var(--border-light);
+  border-radius: 10px;
+  padding: 7px 11px;
   min-height: var(--res-item-height);
   display: flex;
   align-items: center;
@@ -999,11 +947,13 @@ watch(() => roleInfo.value, initializeAvatar, { deep: true });
 }
 
 .res-item .label {
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
   font-size: 12px;
 }
 
 .res-item .value {
-  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 </style>
