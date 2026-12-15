@@ -1,4 +1,7 @@
+import { fetchOfficialGameDataConfig } from "./officialGameConfig.js";
+
 const configCache = new Map();
+const CONFIG_CACHE_TTL_MS = 5 * 60 * 1000;
 const DEFAULTS = Object.freeze({
   challengeId: 1,
   requireCharm: false,
@@ -93,18 +96,19 @@ export async function loadTenPalaceConfig(tokenStore, tokenId, fetchConfig = glo
   check();
   const version = bundle?.dataBundleVer;
   if (typeof version !== "string" || !/^[\w.-]+$/.test(version)) throw new Error("服务器未提供有效的游戏配置版本");
-  if (!configCache.has(version)) {
+  let cacheEntry = configCache.get(version);
+  if (!cacheEntry || cacheEntry.expiresAt <= Date.now()) {
     const loading = (async () => {
-      const response = await fetchConfig(`https://xxz-xyzw-res.hortorgames.com/data/${version}/config.json`, { signal: AbortSignal.timeout(30000) });
-      if (!response?.ok) throw new Error("官方十殿配置读取失败");
-      return validateTenPalaceConfig(await response.json());
+      const { config } = await fetchOfficialGameDataConfig(fetchConfig, version, "官方十殿配置");
+      return validateTenPalaceConfig(config);
     })();
-    configCache.set(version, loading);
-    loading.catch(() => { if (configCache.get(version) === loading) configCache.delete(version); });
+    cacheEntry = { promise: loading, expiresAt: Date.now() + CONFIG_CACHE_TTL_MS };
+    configCache.set(version, cacheEntry);
+    loading.catch(() => { if (configCache.get(version)?.promise === loading) configCache.delete(version); });
     for (const key of configCache.keys()) if (key !== version) configCache.delete(key);
   }
   check();
-  return configCache.get(version);
+  return cacheEntry.promise;
 }
 
 export function normalizeTenPalaceOptions(input = {}) {

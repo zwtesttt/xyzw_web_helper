@@ -1,4 +1,7 @@
+import { fetchOfficialGameDataConfig } from "./officialGameConfig.js";
+
 const configsByVersion = new Map();
+const CONFIG_CACHE_TTL_MS = 5 * 60 * 1000;
 const activeTokenRuns = new Set();
 
 // The official HangUpInviteDialog exposes four help slots, independently of daily tasks.
@@ -171,26 +174,27 @@ export async function loadDailyTaskConfig(
   const version = response?.dataBundleVer;
   if (typeof version !== "string" || !/^[\w-]+$/.test(version))
     throw new Error("服务器未提供有效的任务配置版本");
-  if (!configsByVersion.has(version)) {
+  let cacheEntry = configsByVersion.get(version);
+  if (!cacheEntry || cacheEntry.expiresAt <= Date.now()) {
     const loading = (async () => {
-      const response = await fetchConfig(
-        `https://xxz-xyzw-res.hortorgames.com/data/${version}/config.json`,
-        { signal: AbortSignal.timeout(30000) },
+      const { config } = await fetchOfficialGameDataConfig(
+        fetchConfig,
+        version,
+        "官方任务配置",
       );
-      if (!response.ok) throw new Error("官方任务配置读取失败");
-      const config = await response.json();
       return validateDailyTaskConfig(config);
     })();
-    configsByVersion.set(version, loading);
+    cacheEntry = { promise: loading, expiresAt: Date.now() + CONFIG_CACHE_TTL_MS };
+    configsByVersion.set(version, cacheEntry);
     loading.catch(() => {
-      if (configsByVersion.get(version) === loading)
+      if (configsByVersion.get(version)?.promise === loading)
         configsByVersion.delete(version);
     });
     for (const key of configsByVersion.keys()) {
       if (key !== version) configsByVersion.delete(key);
     }
   }
-  return configsByVersion.get(version);
+  return cacheEntry.promise;
 }
 
 /**

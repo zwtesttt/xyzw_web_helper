@@ -91,6 +91,32 @@ p.footer {
   background-size: 45%;
 }
 
+.startup-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font: 16px/1.5 sans-serif;
+  background: #171717;
+  background-image: none !important;
+  z-index: 1;
+}
+
+.startup-retry {
+  position: absolute;
+  bottom: 14%;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #3dc5de;
+  color: #fff;
+  font: 600 16px sans-serif;
+}
+
 .progress-bar {
     position: absolute;
     left: 27.5%;

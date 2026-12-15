@@ -39,6 +39,10 @@
 
     <link rel="stylesheet" type="text/css" href="style-mobile.1777a.css" />
     <link rel="icon" href="favicon.8de18.ico" />
+    <link rel="preload" href="cocos2d-js-min.a5841.js" as="script" />
+    <link rel="preconnect" href="https://xxz-xyzw.hortorgames.com" crossorigin />
+    <link rel="preconnect" href="https://xxz-xyzw-res.hortorgames.com" crossorigin />
+    <link rel="preconnect" href="https://xxz-xyzw-alires.hortorgames.com" crossorigin />
   </head>
   <body>
     <canvas
@@ -64,9 +68,10 @@
     <script type="text/javascript">
       (function () {
         window.HtmlIsLoaded = true;
-        var splash = document.getElementById("splash");
-        splash.style.display = "none";
-        window.boot();
+        window.boot().catch(function (error) {
+          console.error("[game] 启动失败", error);
+          window.showGameStartupError(error);
+        });
       })();
     </script>
   </body>

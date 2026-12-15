@@ -1,4 +1,7 @@
+import { fetchOfficialGameDataConfig } from "./officialGameConfig.js";
+
 const configByVersion = new Map();
+const CONFIG_CACHE_TTL_MS = 5 * 60 * 1000;
 const activeStarChallengeRuns = new Set();
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000;
 const WEEK_PASS_KEY = "nm:w:m:boss";
@@ -184,25 +187,27 @@ export async function loadStarChallengeConfig(
   const version = response?.dataBundleVer;
   if (typeof version !== "string" || !/^[\w.-]+$/.test(version))
     throw new Error("服务器未提供有效的游戏配置版本");
-  if (!configByVersion.has(version)) {
+  let cacheEntry = configByVersion.get(version);
+  if (!cacheEntry || cacheEntry.expiresAt <= Date.now()) {
     const loading = (async () => {
-      const result = await fetchConfig(
-        `https://xxz-xyzw-res.hortorgames.com/data/${version}/config.json`,
-        { signal: AbortSignal.timeout(30000) },
+      const { config } = await fetchOfficialGameDataConfig(
+        fetchConfig,
+        version,
+        "官方星级挑战配置",
       );
-      if (!result?.ok) throw new Error("官方星级挑战配置读取失败");
-      return validateStarChallengeConfig(await result.json());
+      return validateStarChallengeConfig(config);
     })();
-    configByVersion.set(version, loading);
+    cacheEntry = { promise: loading, expiresAt: Date.now() + CONFIG_CACHE_TTL_MS };
+    configByVersion.set(version, cacheEntry);
     loading.catch(() => {
-      if (configByVersion.get(version) === loading) configByVersion.delete(version);
+      if (configByVersion.get(version)?.promise === loading) configByVersion.delete(version);
     });
     for (const key of configByVersion.keys()) {
       if (key !== version) configByVersion.delete(key);
     }
   }
   check();
-  return configByVersion.get(version);
+  return cacheEntry.promise;
 }
 
 /** Parse and validate the per-level hero map, filtering only known empty slots. */

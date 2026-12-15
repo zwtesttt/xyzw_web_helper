@@ -326,7 +326,16 @@ window.convertAssets = function (url) {
 }
 
 window.loadJscAndDecode = async function (url, callback) {
-  const jscRes = await fetch(url, { cache: 'force-cache' })
+  let requestOptions
+  try {
+    const parsedUrl = new URL(url, window.location.href)
+    if (parsedUrl.searchParams.has('xyzw_resource_version')) {
+      requestOptions = { cache: 'force-cache' }
+    }
+  } catch (_) {
+    // Keep the browser's default cache behavior for unversioned URLs.
+  }
+  const jscRes = await fetch(url, requestOptions)
   if (!jscRes.ok) {
     throw new Error('download failed: ' + url + ', status: ' + jscRes.status)
   }
@@ -360,55 +369,108 @@ window.parseRemoteBundleVers = function (settingsObj) {
     throw new Error('invalid remote bundleVers')
   }
 
+  for (const bundleName of ['launcher', 'game']) {
+    if (typeof bundleVers[bundleName] !== 'string' || !/^[\w-]+$/.test(bundleVers[bundleName])) {
+      throw new Error('invalid remote bundle version: ' + bundleName)
+    }
+  }
+
   return bundleVers
 }
 
-window.loadRemoteBundleVers = async function () {
-  const manifestUrl = `https://xxz-xyzw.hortorgames.com/login/manifest?platform=hortor&version=0.32.0-android`
-  console.log('[remoteAssets] POST manifest', manifestUrl)
-
-  const settingsRes = await fetch(
-    manifestUrl,
-    {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json,text/plain,*/*',
-        'Content-Type': 'application/json;charset=UTF-8'
-      },
-      body: '',
-      cache: 'no-store'
-    }
-  )
-  if (!settingsRes.ok) {
-    throw new Error('manifest failed: ' + settingsRes.status)
+window.loadRemoteBundleVers = function () {
+  if (window.__REMOTE_BUNDLE_VERSIONS_PROMISE__) {
+    return window.__REMOTE_BUNDLE_VERSIONS_PROMISE__
   }
 
-  const settingsTxt = await settingsRes.text()
-  let settingsObj
+  const gameVersion = '0.36.0-android'
+  const manifestUrl = `https://xxz-xyzw.hortorgames.com/login/manifest?platform=hortor&version=${gameVersion}`
+  const pendingKey = '__XYZW_PENDING_GAME_MANIFEST__'
+  let sharedWindow = window
   try {
-    settingsObj = JSON.parse(settingsTxt)
-  } catch (err) {
-    console.error('[remoteAssets] manifest 返回非 JSON', settingsTxt.slice(0, 120))
-    throw err
+    if (window.top.location.origin === window.location.origin) {
+      sharedWindow = window.top
+    }
+  } catch (_) {
+    // A cross-origin parent cannot share this request.
   }
 
-  const bundleVers = window.parseRemoteBundleVers(settingsObj)
-  Object.assign(window._CCSettings.bundleVers, bundleVers)
-  console.log('[remoteAssets] 远程版本已拉取', {
-    launcher: bundleVers.launcher,
-    game: bundleVers.game,
-    COMMIT_ID: bundleVers.COMMIT_ID
+  let manifestPromise = sharedWindow[pendingKey]?.url === manifestUrl
+    ? sharedWindow[pendingKey].promise
+    : null
+
+  if (!manifestPromise) {
+    console.log('[remoteAssets] POST manifest', manifestUrl)
+    const controller = new sharedWindow.AbortController()
+    const timeoutId = sharedWindow.setTimeout(function () {
+      controller.abort()
+    }, 10000)
+
+    manifestPromise = sharedWindow.fetch(manifestUrl, {
+      method: 'POST',
+      headers: { Accept: 'application/json,text/plain,*/*' },
+      cache: 'no-store',
+      signal: controller.signal
+    }).then(async function (settingsRes) {
+      if (!settingsRes.ok) {
+        throw new Error('manifest failed: ' + settingsRes.status)
+      }
+      return settingsRes.json()
+    }).finally(function () {
+      sharedWindow.clearTimeout(timeoutId)
+    })
+
+    sharedWindow[pendingKey] = { url: manifestUrl, promise: manifestPromise }
+    const clearPendingManifest = function () {
+      if (sharedWindow[pendingKey]?.promise === manifestPromise) {
+        delete sharedWindow[pendingKey]
+      }
+    }
+    manifestPromise.then(clearPendingManifest, clearPendingManifest)
+  }
+
+  window.__REMOTE_BUNDLE_VERSIONS_PROMISE__ = manifestPromise.then(function (settingsObj) {
+    const bundleVers = window.parseRemoteBundleVers(settingsObj)
+    Object.assign(window._CCSettings.bundleVers, bundleVers)
+    window.__REMOTE_BUNDLE_VERSIONS__ = { ...bundleVers }
+    console.log('[remoteAssets] 远程版本已拉取', {
+      codeVersion: bundleVers.codeVersion,
+      launcher: bundleVers.launcher,
+      game: bundleVers.game,
+      COMMIT_ID: bundleVers.COMMIT_ID
+    })
+    return bundleVers
   })
+  // The request starts before the engine script loads. Keep its rejection
+  // observed until boot consumes it so a slow engine download cannot emit an
+  // unhandled-rejection warning first.
+  window.__REMOTE_BUNDLE_VERSIONS_PROMISE__.catch(function () {})
+  return window.__REMOTE_BUNDLE_VERSIONS_PROMISE__
 }
 
 window.ensureBundleVers = async function () {
   await window.loadRemoteBundleVers()
-
-  if (!window._CCSettings.bundleVers || !window._CCSettings.bundleVers.launcher) {
-    throw new Error('remote bundleVers missing launcher')
-  }
 }
 
+// Begin resolving the official resource versions while the local game engine loads.
+window.loadRemoteBundleVers()
+
+window.showGameStartupError = function () {
+  const splash = document.getElementById('splash')
+  if (!splash) return
+
+  splash.textContent = '游戏资源加载失败'
+  splash.classList.add('startup-error')
+  const retry = document.createElement('button')
+  retry.className = 'startup-retry'
+  retry.type = 'button'
+  retry.textContent = '重新加载'
+  retry.addEventListener('click', function () {
+    window.location.reload()
+  })
+  document.body.append(retry)
+  splash.style.display = 'flex'
+}
 
 window.installRemoteAssetLoader = function () {
   if (typeof cc === 'undefined' || !cc.assetManager || !cc.assetManager.downloader) {
@@ -422,24 +484,56 @@ window.installRemoteAssetLoader = function () {
   downloader.__remoteAssetLoaderInstalled = true
 
   const absoluteUrlRE = /^(?:\w+:\/\/|\.+\/).+/
-  const encryptedBundleRE = /^https:\/\/xxz-xyzw-res\.hortorgames\.com\/remote\/(?:game|launcher|TEST_REMOTE_MODULE)(?:\/|$)/
+  const encryptedBundleRE = /^https:\/\/xxz-xyzw-(?:res|alires)\.hortorgames\.com\/remote\/(?:game|launcher|TEST_REMOTE_MODULE)(?:\/|$)/
   const originalDownload = downloader.download.bind(downloader)
   const originalDownloaders = downloader._downloaders || {}
   const originalJsonDownloader = originalDownloaders['.json']
   const originalScriptDownloader = originalDownloaders['.js']
   const loadedScripts = Object.create(null)
 
+  function getPathname(url) {
+    try {
+      return new URL(url, window.location.href).pathname
+    } catch (_) {
+      return url.split(/[?#]/, 1)[0]
+    }
+  }
+
+  function addBundleVersion(url) {
+    try {
+      const parsedUrl = new URL(url, window.location.href)
+      if (
+        !/^xxz-xyzw-(?:res|alires)\.hortorgames\.com$/.test(parsedUrl.hostname) ||
+        !parsedUrl.pathname.includes('/remote/')
+      ) {
+        return url
+      }
+
+      const bundleName = parsedUrl.pathname.match(/\/remote\/([^/]+)(?:\/|$)/)?.[1]
+      const bundleVers = window.__REMOTE_BUNDLE_VERSIONS__ || {}
+      const version = bundleVers[bundleName] || bundleVers.COMMIT_ID
+      if (version) parsedUrl.searchParams.set('xyzw_resource_version', version)
+      return parsedUrl.toString()
+    } catch (_) {
+      return url
+    }
+  }
+
   function toRemoteUrl(url) {
     let converted = window.convertAssets(url)
-    if (
-      typeof converted === 'string' &&
-      converted === url &&
-      encryptedBundleRE.test(converted) &&
-      (converted.endsWith('.js') || converted.endsWith('.jsc'))
-    ) {
-      converted = converted.endsWith('.jsc') ? converted : converted + 'c'
+    if (typeof converted === 'string' && converted === url && encryptedBundleRE.test(converted)) {
+      const pathname = getPathname(converted)
+      if (pathname.endsWith('.js')) {
+        try {
+          const parsedUrl = new URL(converted, window.location.href)
+          parsedUrl.pathname += 'c'
+          converted = parsedUrl.toString()
+        } catch (_) {
+          converted = converted.replace(/\.js(?=[?#]|$)/, '.jsc')
+        }
+      }
     }
-    return converted
+    return addBundleVersion(converted)
   }
 
   function executeScript(code, url) {
@@ -473,7 +567,7 @@ window.installRemoteAssetLoader = function () {
       onComplete && onComplete(null)
       return
     }
-    if (encryptedBundleRE.test(finalUrl) && finalUrl.endsWith('.jsc')) {
+    if (encryptedBundleRE.test(finalUrl) && getPathname(finalUrl).endsWith('.jsc')) {
       window
         .loadJscAndDecode(finalUrl, function (code) {
           try {
@@ -512,8 +606,13 @@ window.installRemoteAssetLoader = function () {
   function downloadBundle(url, options, onComplete) {
     const bundleName = cc.path.basename(url)
     const base = absoluteUrlRE.test(url) ? url : 'assets/' + bundleName
-    const remoteBase = toRemoteUrl(base)
-    const version = options.version || (downloader.bundleVers && downloader.bundleVers[bundleName])
+    // Keep the unversioned CDN path as the bundle base. Versioning is added
+    // only to individual requests so it cannot become part of data.base.
+    const remoteBase = window.convertAssets(base)
+    const requestedVersion = options.version || (downloader.bundleVers && downloader.bundleVers[bundleName])
+    const manifestVersion = (window.__REMOTE_BUNDLE_VERSIONS__ || {})[bundleName]
+    const isOfficialRemoteBundle = /^https:\/\/xxz-xyzw-(?:res|alires)\.hortorgames\.com\/remote\//.test(remoteBase || '')
+    const version = isOfficialRemoteBundle && manifestVersion ? manifestVersion : requestedVersion
     if (!version && bundleName !== cc.AssetManager.BuiltinBundleName.INTERNAL) {
       onComplete && onComplete(new Error('[remoteAssets] missing bundle version: ' + bundleName))
       return
@@ -548,7 +647,7 @@ window.installRemoteAssetLoader = function () {
   }
 
   downloader.download = function (id, url, ext, options, onComplete) {
-    return originalDownload(id, toRemoteUrl(url), ext, options, onComplete)
+    return originalDownload(id, ext === 'bundle' ? url : toRemoteUrl(url), ext, options, onComplete)
   }
 
   downloader.register({
@@ -560,104 +659,80 @@ window.installRemoteAssetLoader = function () {
 }
 
 window.boot = async function () {
-  try {
-    await window.ensureBundleVers()
-  } catch (err) {
-    console.error('[remoteAssets] 远程版本拉取失败，已停止启动以避免加载旧资源', err)
-    throw err
-  }
+  await window.ensureBundleVers()
 
   window.installRemoteAssetLoader()
 
   var settings = window._CCSettings
   window._CCSettings = undefined
-  var onProgress = null
 
   var RESOURCES = cc.AssetManager.BuiltinBundleName.RESOURCES
   var INTERNAL = cc.AssetManager.BuiltinBundleName.INTERNAL
   var MAIN = cc.AssetManager.BuiltinBundleName.MAIN
-  function setLoadingDisplay() {
-    // Loading splash scene
-    var splash = document.getElementById('splash')
-    var progressBar = splash.querySelector('.progress-bar span')
-    onProgress = function (finish, total) {
-      var percent = (100 * finish) / total
-      if (progressBar) {
-        progressBar.style.width = percent.toFixed(2) + '%'
-      }
-    }
-    splash.style.display = 'block'
-    progressBar.style.width = '0%'
-
-    cc.director.once(cc.Director.EVENT_AFTER_SCENE_LAUNCH, function () {
-      splash.style.display = 'none'
-    })
-  }
+  var bootResolve
+  var bootReject
 
   var onStart = function () {
-    cc.view.enableRetina(true)
+    try {
+      cc.view.enableRetina(true)
 
-    // 启用资源缓存
-    cc.assetManager.downloader.maxConcurrency = 10;
-    cc.assetManager.downloader.maxRequestsPerFrame = 10;
-    // 强制使用缓存
-    if (cc.assetManager.pipeline && cc.AssetManager.Pipeline && cc.AssetManager.Pipeline.CacheDownloader) {
-      cc.assetManager.pipeline.insert(0, cc.AssetManager.Pipeline.CacheDownloader);
-    }
-    cc.view.resizeWithBrowserSize(true)
+      cc.view.resizeWithBrowserSize(true)
 
-    if (cc.sys.isBrowser) {
-      // setLoadingDisplay();
-    }
-
-    if (cc.sys.isMobile) {
-      if (settings.orientation === 'landscape') {
-        cc.view.setOrientation(cc.macro.ORIENTATION_LANDSCAPE)
-      } else if (settings.orientation === 'portrait') {
-        cc.view.setOrientation(cc.macro.ORIENTATION_PORTRAIT)
-      }
-      var enableAutoFullScreen =
-        [
-          cc.sys.BROWSER_TYPE_BAIDU,
-          cc.sys.BROWSER_TYPE_BAIDU_APP,
-          cc.sys.BROWSER_TYPE_WECHAT,
-          cc.sys.BROWSER_TYPE_MOBILE_QQ,
-          cc.sys.BROWSER_TYPE_MIUI,
-          cc.sys.BROWSER_TYPE_HUAWEI,
-          cc.sys.BROWSER_TYPE_UC
-        ].indexOf(cc.sys.browserType) < 0
-      if (window.parent !== window) enableAutoFullScreen = false
-      cc.view.enableAutoFullScreen(enableAutoFullScreen)
-    }
-
-    // Limit downloading max concurrent task to 2,
-    // more tasks simultaneously may cause performance draw back on some android system / browsers.
-    // You can adjust the number based on your own test result, you have to set it before any loading process to take effect.
-    if (cc.sys.isBrowser && cc.sys.os === cc.sys.OS_ANDROID) {
-      cc.assetManager.downloader.maxConcurrency = 2
-      cc.assetManager.downloader.maxRequestsPerFrame = 2
-    }
-
-    var launchScene = settings.launchScene
-    var bundle = cc.assetManager.bundles.find(function (b) {
-      return b.getSceneInfo(launchScene)
-    })
-
-    bundle.loadScene(launchScene, null, onProgress, function (err, scene) {
-      if (!err) {
-        cc.director.runSceneImmediate(scene)
-        if (cc.sys.isBrowser) {
-          // show canvas
-          var canvas = document.getElementById('GameCanvas')
-          canvas.style.visibility = ''
-          var div = document.getElementById('GameDiv')
-          if (div) {
-            div.style.backgroundImage = ''
-          }
-          console.log('Success to load scene: ' + launchScene)
+      if (cc.sys.isMobile) {
+        if (settings.orientation === 'landscape') {
+          cc.view.setOrientation(cc.macro.ORIENTATION_LANDSCAPE)
+        } else if (settings.orientation === 'portrait') {
+          cc.view.setOrientation(cc.macro.ORIENTATION_PORTRAIT)
         }
+        var enableAutoFullScreen =
+          [
+            cc.sys.BROWSER_TYPE_BAIDU,
+            cc.sys.BROWSER_TYPE_BAIDU_APP,
+            cc.sys.BROWSER_TYPE_WECHAT,
+            cc.sys.BROWSER_TYPE_MOBILE_QQ,
+            cc.sys.BROWSER_TYPE_MIUI,
+            cc.sys.BROWSER_TYPE_HUAWEI,
+            cc.sys.BROWSER_TYPE_UC
+          ].indexOf(cc.sys.browserType) < 0
+        if (window.parent !== window) enableAutoFullScreen = false
+        cc.view.enableAutoFullScreen(enableAutoFullScreen)
       }
-    })
+
+      var launchScene = settings.launchScene
+      var bundle = cc.assetManager.bundles.find(function (b) {
+        return b.getSceneInfo(launchScene)
+      })
+      if (!bundle) {
+        throw new Error('launcher scene bundle is unavailable')
+      }
+
+      bundle.loadScene(launchScene, null, null, function (err, scene) {
+        if (err) {
+          bootReject(err)
+          return
+        }
+        try {
+          cc.director.runSceneImmediate(scene)
+          if (cc.sys.isBrowser) {
+            // show canvas
+            var canvas = document.getElementById('GameCanvas')
+            canvas.style.visibility = ''
+            var div = document.getElementById('GameDiv')
+            if (div) {
+              div.style.backgroundImage = ''
+            }
+            console.log('Success to load scene: ' + launchScene)
+          }
+          const splash = document.getElementById('splash')
+          if (splash) splash.style.display = 'none'
+          bootResolve()
+        } catch (sceneError) {
+          bootReject(sceneError)
+        }
+      })
+    } catch (startError) {
+      bootReject(startError)
+    }
   }
 
   var option = {
@@ -669,36 +744,67 @@ window.boot = async function () {
     collisionMatrix: settings.collisionMatrix
   }
 
-  cc.assetManager.init({
-    bundleVers: settings.bundleVers,
-    remoteBundles: settings.remoteBundles,
-    server: settings.server
-  })
-
-  var bundleRoot = [INTERNAL]
-  settings.hasResourcesBundle && bundleRoot.push(RESOURCES)
-
-  var count = 0
-  function cb(err) {
-    if (err) return console.error(err.message, err.stack)
-    count++
-    if (count === bundleRoot.length + 1) {
-      cc.assetManager.loadBundle(MAIN, function (err) {
-        if (!err) {
-          cc.game.run(option, onStart)
-        }
-      })
+  return new Promise(function (resolve, reject) {
+    var settled = false
+    bootResolve = function () {
+      if (settled) return
+      settled = true
+      resolve()
     }
-  }
+    bootReject = function (err) {
+      if (settled) return
+      settled = true
+      reject(err instanceof Error ? err : new Error(String(err || 'game startup failed')))
+    }
 
-  cc.assetManager.loadScript(
-    settings.jsList.map(function (x) {
-      return 'src/' + x
-    }),
-    cb
-  )
+    try {
+      cc.assetManager.init({
+        bundleVers: settings.bundleVers,
+        remoteBundles: settings.remoteBundles,
+        server: settings.server
+      })
 
-  for (var i = 0; i < bundleRoot.length; i++) {
-    cc.assetManager.loadBundle(bundleRoot[i], cb)
-  }
+      // This must be set before loading the internal and launcher bundles.
+      cc.assetManager.downloader.maxConcurrency = 4
+      cc.assetManager.downloader.maxRequestsPerFrame = 4
+
+      var bundleRoot = [INTERNAL]
+      settings.hasResourcesBundle && bundleRoot.push(RESOURCES)
+
+      var count = 0
+      function cb(err) {
+        if (err) {
+          bootReject(err)
+          return
+        }
+        count++
+        if (count === bundleRoot.length + 1) {
+          cc.assetManager.loadBundle(MAIN, function (loadBundleError) {
+            if (loadBundleError) {
+              bootReject(loadBundleError)
+              return
+            }
+            try {
+              cc.game.run(option, onStart)
+            } catch (runError) {
+              bootReject(runError)
+            }
+          })
+        }
+      }
+
+      cc.assetManager.loadScript(
+        settings.jsList.map(function (x) {
+          return 'src/' + x
+        }),
+        cb
+      )
+
+      for (var i = 0; i < bundleRoot.length; i++) {
+        cc.assetManager.loadBundle(bundleRoot[i], cb)
+      }
+    } catch (bootError) {
+      bootReject(bootError)
+    }
+  })
 }

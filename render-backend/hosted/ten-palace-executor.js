@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { fetchOfficialGameDataConfig } from "../../src/utils/officialGameConfig.js";
 import {
   field,
   isMatchingTenPalaceFightNotification,
@@ -7,6 +8,7 @@ import {
 } from "../../src/utils/tenPalace.js";
 
 const configCache = new Map();
+const CONFIG_CACHE_TTL_MS = 5 * 60 * 1000;
 function canonical(value) {
   if (value instanceof Map) return [...value.entries()].map(([key, item]) => [String(key), canonical(item)]).sort(([a], [b]) => a.localeCompare(b));
   if (Array.isArray(value)) return value.map(canonical);
@@ -91,16 +93,17 @@ export function createTenPalaceGameExecutor({
       const versionResponse = await leader.send("system_getdatabundlever", {}, 15000);
       const version = field(versionResponse, "dataBundleVer", "");
       if (typeof version !== "string" || !/^[\w.-]+$/.test(version)) throw new Error("游戏未返回有效配置版本，停止十殿任务");
-      if (!configCache.has(version)) {
+      let cacheEntry = configCache.get(version);
+      if (!cacheEntry || cacheEntry.expiresAt <= Date.now()) {
         const loading = (async () => {
-          const response = await fetchConfig(`https://xxz-xyzw-res.hortorgames.com/data/${version}/config.json`, { signal: AbortSignal.timeout(30000) });
-          if (!response?.ok) throw new Error("官方十殿配置读取失败");
-          return validateTenPalaceConfig(await response.json());
+          const { config } = await fetchOfficialGameDataConfig(fetchConfig, version, "官方十殿配置");
+          return validateTenPalaceConfig(config);
         })();
-        configCache.set(version, loading);
-        loading.catch(() => { if (configCache.get(version) === loading) configCache.delete(version); });
+        cacheEntry = { promise: loading, expiresAt: Date.now() + CONFIG_CACHE_TTL_MS };
+        configCache.set(version, cacheEntry);
+        loading.catch(() => { if (configCache.get(version)?.promise === loading) configCache.delete(version); });
       }
-      const gameConfig = await configCache.get(version);
+      const gameConfig = await cacheEntry.promise;
       const waitForBattle = (roleId, timeout, { signal, bossId, afterTime = 0 } = {}) => {
         let timer;
         let abortHandler;
