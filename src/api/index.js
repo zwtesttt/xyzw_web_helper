@@ -100,7 +100,6 @@ const api = {
   // 认证相关
   auth: {
     login: (credentials) => request.post("/auth/login", credentials),
-    register: (userInfo) => request.post("/auth/register", userInfo),
     logout: () => request.post("/auth/logout"),
     getUserInfo: () => request.get("/auth/user"),
     refreshToken: () => request.post("/auth/refresh"),

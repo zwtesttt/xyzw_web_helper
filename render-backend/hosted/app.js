@@ -5,6 +5,7 @@ import { normalizeTenPalaceOptions } from "../../src/utils/tenPalace.js";
 import { createAuth } from "./auth.js";
 import { SERVER_BATCH_TASKS, validateBatchDelaySettings, validateDailySettings } from "./batch-plan-executor.js";
 import { decodeBinBase64, parseRoleToken } from "./credentials.js";
+import { issueInvitation } from "./invitations.js";
 
 export const ACTIONS = Object.freeze({
   batchPlan: { label: "批量日常计划", composite: true },
@@ -167,6 +168,12 @@ export function createHostedApp({
   const auth = createAuth({ store, allowRegistration, cookieSecure });
   const root = "/api/server";
   app.post(`${root}/auth/register`, auth.rateLimit, asyncRoute(auth.register));
+  app.post(`${root}/auth/invitations`, auth.requireUser, (req, res) => {
+    if (!allowRegistration)
+      return res.status(403).json({ error: "服务器已关闭邀请注册" });
+    const invite = issueInvitation(store.db, store.now());
+    return res.set("Cache-Control", "no-store").status(201).json(invite);
+  });
   app.post(`${root}/auth/login`, auth.rateLimit, asyncRoute(auth.login));
   app.post(`${root}/auth/logout`, asyncRoute(auth.logout));
   app.get(

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { hashPassword, hashSession, verifyPassword } from "./crypto.js";
+import { invitationHash } from "./invitations.js";
 
 const SESSION_COOKIE = "xyzw_server_session";
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -70,8 +71,12 @@ export function createAuth({
   }
   async function register(req, res) {
     if (!allowRegistration)
-      return res.status(403).json({ error: "Registration is disabled" });
-    const { username, password } = req.body || {};
+      return res.status(403).json({ error: "服务器已关闭邀请注册" });
+    const { username, password, inviteCode } = req.body || {};
+    const hash = invitationHash(inviteCode);
+    const rejectInvite = () =>
+      res.status(403).json({ error: "邀请码无效、已使用或已过期，请向邀请人索取新码" });
+    if (!hash || !store.hasInvitation(hash)) return rejectInvite();
     if (!usernameValid(username) || !passwordValid(password))
       return res
         .status(400)
@@ -80,14 +85,15 @@ export function createAuth({
             "Username must be 3–32 letters, numbers, dots, dashes or underscores; password must be 10–128 characters",
         });
     try {
-      const user = store.createUser(username, await hashPassword(password));
+      const user = store.registerInvitedUser(hash, username, await hashPassword(password));
+      if (!user) return rejectInvite();
       createSessionCookie(user, res);
       return res.status(201).json({ user });
     } catch (error) {
       if ((Number(error.errcode) & 0xff) === 19)
         return res
           .status(409)
-          .json({ error: "Username is already registered" });
+          .json({ error: "用户名已被注册，请更换用户名" });
       throw error;
     }
   }

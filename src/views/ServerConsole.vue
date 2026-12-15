@@ -21,7 +21,7 @@
         <div class="auth-heading">
           <p class="section-kicker">服务器账号</p>
           <h2 id="auth-title">
-            {{ registering ? "创建托管账号" : "登录托管账号" }}
+            {{ registering ? "受邀创建托管账号" : "登录托管账号" }}
           </h2>
           <p>登录后管理服务器账号与定时任务。账号凭据由服务器加密保存。</p>
         </div>
@@ -56,7 +56,7 @@
             :aria-pressed="registering"
             @click="setAuthMode(true)"
           >
-            注册
+            邀请注册
           </button>
         </div>
 
@@ -90,6 +90,20 @@
               maxlength="128"
             />
             <p v-if="registering" class="field-hint">至少 10 个字符，建议包含字母与数字</p>
+          </div>
+          <div v-if="registering" class="field">
+            <label for="hosted-invite">邀请码</label>
+            <input
+              id="hosted-invite"
+              v-model.trim="inviteCode"
+              autocomplete="one-time-code"
+              autocapitalize="none"
+              :spellcheck="false"
+              placeholder="请输入好友分享的一次性邀请码"
+              required
+              maxlength="128"
+            />
+            <p class="field-hint">仅限受邀用户注册，邀请码 24 小时内有效。</p>
           </div>
           <button class="button button--primary button--wide" :disabled="busy">
             {{ busy ? "请稍候…" : registering ? "注册并登录" : "登录" }}
@@ -284,6 +298,15 @@
             <button
               class="button button--secondary"
               type="button"
+              :disabled="busy"
+              :aria-expanded="showInvite"
+              @click="toggleInvite"
+            >
+              邀请好友
+            </button>
+            <button
+              class="button button--secondary"
+              type="button"
               @click="openAccountEditor"
             >
               添加账号
@@ -297,6 +320,30 @@
             </button>
           </div>
         </header>
+
+        <section v-if="showInvite && invitation" class="content-card invite-panel">
+          <h3>邀请好友</h3>
+          <p>链接和邀请码任选一种分享，仅限一人注册。{{ formatTime(invitation.expiresAt) }} 到期。</p>
+          <div v-for="item in inviteItems" :key="item.label" class="invite-row">
+            <input
+              :aria-label="item.label"
+              :value="item.value"
+              readonly
+              @focus="$event.target.select()"
+            />
+            <button
+              type="button"
+              class="button button--secondary"
+              @click="copyInvitation($event, item)"
+            >
+              复制{{ item.label }}
+            </button>
+          </div>
+          <p role="status">{{ copyMessage }}</p>
+          <button class="button button--quiet" :disabled="busy" @click="generateInvite">
+            生成新邀请
+          </button>
+        </section>
 
         <div class="summary-grid" aria-label="服务器数据概况">
           <article class="summary-card" @click="openSection('accounts')">
@@ -1094,7 +1141,19 @@ const user = ref(null);
 const error = ref("");
 const notice = ref("");
 const busy = ref(false);
-const registering = ref(false);
+const registering = ref(router.currentRoute.value.query.mode === "invite");
+const inviteCode = ref("");
+const invitation = ref(null);
+const showInvite = ref(false);
+const copyMessage = ref("");
+const inviteItems = computed(() => {
+  const code = invitation.value?.code;
+  if (!code) return [];
+  return [
+    { label: "邀请链接", value: `${window.location.origin}/server?mode=invite#invite=${code}` },
+    { label: "邀请码", value: code },
+  ];
+});
 const editingAccountId = ref("");
 const editingJobId = ref("");
 const editingJobEnabled = ref(true);
@@ -1222,6 +1281,10 @@ onUnmounted(() => {
 });
 
 function clearSessionView() {
+  invitation.value = null;
+  showInvite.value = false;
+  copyMessage.value = "";
+  inviteCode.value = "";
   stopPolling();
   user.value = null;
   accounts.value = [];
@@ -1344,12 +1407,48 @@ async function cancelRun(run) {
   }
 }
 
+function toggleInvite() {
+  if (!showInvite.value && (!invitation.value || invitation.value.expiresAt <= Date.now())) {
+    return generateInvite();
+  }
+  showInvite.value = !showInvite.value;
+  copyMessage.value = "";
+}
+
+async function generateInvite() {
+  const epoch = authEpoch.value;
+  await runBusy(async () => {
+    const data = await request("/auth/invitations", { method: "POST", body: "{}" });
+    if (epoch !== authEpoch.value || !user.value) return;
+    invitation.value = data;
+    showInvite.value = true;
+    copyMessage.value = "";
+  });
+}
+
+async function copyInvitation(event, item) {
+  const input = event.currentTarget.previousElementSibling;
+  try {
+    await navigator.clipboard.writeText(item.value);
+  } catch {
+    input.focus();
+    input.select();
+    if (!document.execCommand("copy")) {
+      copyMessage.value = "请长按选中的内容手动复制";
+      return;
+    }
+  }
+  copyMessage.value = `${item.label}已复制`;
+}
+
 async function submitAuth() {
   await runBusy(async () => {
     const action = registering.value ? "register" : "login";
     const data = await request(`/auth/${action}`, {
       method: "POST",
-      body: JSON.stringify(authForm),
+      body: JSON.stringify(registering.value
+        ? { ...authForm, inviteCode: inviteCode.value }
+        : authForm),
     });
     authEpoch.value++;
     user.value = data.user;
@@ -1357,6 +1456,8 @@ async function submitAuth() {
     showAccountEditor.value = false;
     showJobEditor.value = false;
     authForm.password = "";
+    inviteCode.value = "";
+    registering.value = false;
     await loadLocal();
     await refreshData();
   });
@@ -1776,6 +1877,7 @@ function _toggleJobEditor() {
 }
 
 function setAuthMode(register) {
+  inviteCode.value = "";
   registering.value = register;
   error.value = "";
 }
@@ -1785,12 +1887,20 @@ function formatTime(time) {
 }
 
 onMounted(async () => {
+  const route = router.currentRoute.value;
+  if (registering.value && route.hash.startsWith("#invite=")) {
+    const code = route.hash.slice(8);
+    if (/^[a-f0-9]{32}$/i.test(code)) inviteCode.value = code;
+    await router.replace({ path: route.path, query: route.query, hash: "" });
+  }
   await loadLocal();
   const epoch = authEpoch.value;
   try {
     const data = await request("/auth/me", {}, { allowAnonymous: true });
     if (!data || epoch !== authEpoch.value) return;
     user.value = data.user;
+    inviteCode.value = "";
+    registering.value = false;
     await refreshData();
   } catch (e) {
     error.value = e.message;
@@ -2254,6 +2364,19 @@ select:focus-visible {
   color: var(--hosted-muted);
   font-size: 14px;
 }
+.invite-panel {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 16px;
+  font-size: 14px;
+  color: var(--hosted-muted);
+}
+.invite-panel h3 { margin: 0; color: var(--hosted-ink); }
+.invite-panel p:empty { display: none; }
+.invite-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.invite-row input { min-width: 0; flex: 1; user-select: text; }
+.invite-row .button { flex: none; }
 .heading-actions {
   flex: 0 0 auto;
   gap: 8px;
@@ -3390,6 +3513,8 @@ select:focus-visible {
     width: 100%;
   }
   .heading-actions .button {
+    padding-inline: 4px;
+    font-size: 13px;
     flex: 1 1 0;
   }
   .summary-grid {

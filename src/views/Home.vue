@@ -32,7 +32,7 @@
                 size="large"
                 @click="router.push('/register')"
               >
-                注册
+                邀请注册
               </n-button>
             </template>
             <template v-else>
@@ -122,7 +122,7 @@
               router.push('/register');
               isMobileMenuOpen = false;
             "
-            >注册</n-button
+            >邀请注册</n-button
           >
         </div>
       </div>

@@ -21,6 +21,9 @@ export class HostedStore {
         id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
         password_hash TEXT NOT NULL, created_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS invitations (
+        code_hash TEXT PRIMARY KEY NOT NULL, expires_at INTEGER NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS sessions (
         id_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL
@@ -110,6 +113,23 @@ export class HostedStore {
   }
   close() {
     this.db.close();
+  }
+
+  hasInvitation(hash) {
+    return !!this.db
+      .prepare("SELECT 1 FROM invitations WHERE code_hash=? AND expires_at>?")
+      .get(hash, this.now());
+  }
+
+  // Recheck after async password hashing. A username conflict rolls back the deletion.
+  registerInvitedUser(hash, username, passwordHash) {
+    return this.transaction(() => {
+      const result = this.db
+        .prepare("DELETE FROM invitations WHERE code_hash=? AND expires_at>?")
+        .run(hash, this.now());
+      if (!result.changes) return null;
+      return this.createUser(username, passwordHash);
+    });
   }
 
   createUser(username, passwordHash) {

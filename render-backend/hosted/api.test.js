@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { createHostedApp } from "./app.js";
 import { createSecretBox } from "./crypto.js";
+import { issueInvitation } from "./invitations.js";
 import { TaskRunner } from "./runner.js";
 import { HostedStore } from "./store.js";
 
@@ -37,10 +38,10 @@ function client(url, cookie = "") {
     });
 }
 const cookieOf = (r) => r.headers.get("set-cookie").split(";")[0];
-async function register(api, username) {
+async function register(api, store, username) {
   const response = await api("/auth/register", {
     method: "POST",
-    body: { username, password: "long-password-123" },
+    body: { username, inviteCode: issueInvitation(store.db).code, password: "long-password-123" },
   });
   assert.equal(response.status, 201);
   assert.match(response.headers.get("set-cookie"), /HttpOnly/);
@@ -69,18 +70,18 @@ test("hosted API enforces authentication, same-origin writes and per-user accoun
     ).status,
     401,
   );
-  const aCookie = await register(anonymous, "user-a");
+  const aCookie = await register(anonymous, store, "user-a");
   const a = client(url, aCookie);
   assert.equal(
     (
       await anonymous("/auth/register", {
         method: "POST",
-        body: { username: "user-a", password: "long-password-123" },
+        body: { username: "user-a", inviteCode: issueInvitation(store.db).code, password: "long-password-123" },
       })
     ).status,
     409,
   );
-  const bCookie = await register(anonymous, "user-b");
+  const bCookie = await register(anonymous, store, "user-b");
   const b = client(url, bCookie);
   assert.equal((await a("/auth/me")).status, 200);
   const badOrigin = client(url, aCookie);
@@ -216,4 +217,64 @@ test("hosted API enforces authentication, same-origin writes and per-user accoun
     200,
   );
   assert.equal((await client(url, aCookie)("/accounts")).status, 401);
+});
+
+test("invites are required, single-use and atomic across concurrent registration", async (t) => {
+  let now = Date.now();
+  const store = new HostedStore({ dbPath: ":memory:", clock: () => now });
+  const { server, runner, url } = await startServer(store, createSecretBox(randomBytes(32)));
+  t.after(async () => {
+    await runner.stop();
+    await new Promise((resolve) => server.close(resolve));
+    store.close();
+  });
+  const api = client(url);
+  const signup = (username, inviteCode) => api("/auth/register", {
+    method: "POST",
+    headers: { "x-forwarded-for": "192.0.2.17" },
+    body: { username, password: "long-password-123", inviteCode },
+  });
+  const invite = issueInvitation(store.db, now);
+  assert.equal((await signup("first")).status, 403);
+  assert.equal((await signup("first", "0".repeat(32))).status, 403);
+  now = invite.expiresAt;
+  assert.equal((await signup("first", invite.code)).status, 403);
+  assert.equal(store.getUserByUsername("first"), undefined);
+  const { code } = issueInvitation(store.db, now);
+  const responses = await Promise.all([signup("first", code), signup("second", code)]);
+  assert.deepEqual(responses.map((r) => r.status).sort(), [201, 403]);
+  const { user } = await responses.find((r) => r.status === 201).json();
+  assert.equal((await signup("third", code)).status, 403);
+  const next = issueInvitation(store.db, now);
+  assert.equal((await signup(user.username, next.code)).status, 409);
+  assert.equal((await signup("third", next.code)).status, 201);
+});
+
+test("only active hosted sessions can issue single-use invitations", async (t) => {
+  const store = new HostedStore({ dbPath: ":memory:" });
+  const { server, runner, url } = await startServer(store, createSecretBox(randomBytes(32)));
+  t.after(async () => {
+    await runner.stop();
+    await new Promise((resolve) => server.close(resolve));
+    store.close();
+  });
+  const anonymous = client(url);
+  const issue = (api) => api("/auth/invitations", { method: "POST", body: {} });
+  assert.equal((await issue(anonymous)).status, 401);
+  const host = client(url, await register(anonymous, store, "host-user"));
+  const before = Date.now();
+  const response = await issue(host);
+  assert.equal(response.status, 201);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const { code, expiresAt } = await response.json();
+  assert.match(code, /^[a-f0-9]{32}$/);
+  assert.ok(expiresAt >= before + 86400000 && expiresAt <= Date.now() + 86400000);
+  await host("/auth/logout", { method: "POST", body: {} });
+  assert.equal((await issue(host)).status, 401);
+  const redeem = (username) => anonymous("/auth/register", {
+    method: "POST",
+    body: { username, inviteCode: code, password: "long-password-123" },
+  });
+  assert.equal((await redeem("friend-user")).status, 201);
+  assert.equal((await redeem("another-user")).status, 403);
 });

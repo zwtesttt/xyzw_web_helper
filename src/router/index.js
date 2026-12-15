@@ -162,7 +162,7 @@ const my_routes = [
   },
   {
     path: "/register",
-    redirect: "/tokens",
+    redirect: "/server?mode=invite",
   },
   {
     path: "/game-roles",

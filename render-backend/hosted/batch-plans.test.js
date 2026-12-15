@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { createHostedApp } from "./app.js";
 import { createSecretBox } from "./crypto.js";
+import { issueInvitation } from "./invitations.js";
 import { TaskRunner } from "./runner.js";
 import { HostedStore } from "./store.js";
 
@@ -63,7 +64,7 @@ async function setup(t, executeAction = async () => {}) {
   async function register(username) {
     const response = await anonymous("/auth/register", {
       method: "POST",
-      body: { username, password: "a-secure-password-123" },
+      body: { username, inviteCode: issueInvitation(store.db).code, password: "a-secure-password-123" },
     });
     assert.equal(response.status, 201);
     return api(response.headers.get("set-cookie").split(";")[0]);

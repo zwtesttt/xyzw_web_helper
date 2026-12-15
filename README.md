@@ -185,7 +185,7 @@ Windows PowerShell：`$env:PORT="9000"; docker compose up -d --build`。Windows 
 docker build -f docker/dockerfile -t xyzw_web_helper:latest .
 ```
 
-Compose 同时启动网页容器和托管后端。打开 `http://<服务器地址>:8080/server` 注册账号，然后在“服务器账号”中添加凭据。已有角色可点击“从本浏览器明确导入角色”；先在“Token 管理”页扫码添加到当前浏览器，再返回服务器托管页选择导入。也可以直接粘贴角色 Token。BIN 内容可选，用于任务执行时刷新短期 Token。服务器凭据使用 AES-256-GCM 加密保存在 `hosted_data` 卷，网页不会回显凭据。
+Compose 同时启动网页容器和托管后端。打开 `http://<服务器地址>:8080/server`，选择“邀请注册”并填写好友分享的一次性邀请码，然后在“服务器账号”中添加凭据。已有角色可点击“从本浏览器明确导入角色”；先在“Token 管理”页扫码添加到当前浏览器，再返回服务器托管页选择导入。也可以直接粘贴角色 Token。BIN 内容可选，用于任务执行时刷新短期 Token。服务器凭据使用 AES-256-GCM 加密保存在 `hosted_data` 卷，网页不会回显凭据。
 
 服务器托管页用于查看计划、启停、手动运行和查看逐账号结果。“新建托管日常”和“编辑计划”会打开任务页的同一批量计划编辑器，完整支持现有 39 项可定时批量任务；已有旧版独立任务仍可继续运行。定时计划由后台调度器执行，浏览器关闭后仍会运行；手动游戏操作仍在浏览器中运行。
 
@@ -199,7 +199,19 @@ Compose 同时启动网页容器和托管后端。打开 `http://<服务器地�
 COOKIE_SECURE=true docker compose up -d
 ```
 
-新安装默认允许用户自行注册。若要关闭注册，可配置 `ALLOW_REGISTRATION=false` 后重建或重启服务。数据库和 `master.key` 位于同一个 `hosted_data` 卷；备份时两者必须一起备份。升级服务时使用 `docker compose up -d --build`，不要用 `docker compose down -v`，否则会删除账号、任务记录和密钥。
+### 托管账号邀请注册
+
+首个账号和后续账号均须使用邀请码，已有账号直接登录。任意已登录的托管用户都可以在 App 或网页的“托管 → 运行概况 → 邀请好友”中复制邀请链接或邀请码。打开链接会自动填码，也可以在“邀请注册”中手动输入。两种方式共用同一个码，24 小时内仅可成功注册一次。点击“生成新邀请”可邀请下一位好友，之前发出的有效邀请仍可使用。
+
+仅当数据库中尚无托管用户时，管理员需要在部署目录执行以下命令创建首个邀请。重复执行只保留最新的首个邀请码。创建首个账号后该命令停用。
+
+```bash
+docker compose exec hosted-backend node hosted/invite.js
+```
+
+网页和 Android 托管页共用此规则。邀请码仅以摘要存入 SQLite，重启后仍有效，注册成功后立即失效。用户名冲突不会消耗邀请码。`ALLOW_REGISTRATION=true` 仅允许凭码注册，设置为 `false` 并执行 `docker compose up -d` 可暂停发码和注册。请使用 HTTPS 传输密码及邀请码。
+
+数据库和 `master.key` 位于同一个 `hosted_data` 卷；备份时两者必须一起备份。升级服务时使用 `docker compose up -d --build`，不要用 `docker compose down -v`，否则会删除账号、任务记录和密钥。
 
 Nginx 之外的 HTTPS 代理应保留原始 `Host` 和 `X-Forwarded-Proto`，以便服务器校验同源请求。若需要本机开发托管页面，先运行 `npm --prefix render-backend ci` 安装后端依赖，再运行 `DATA_DIR=./data PORT=3001 npm --prefix render-backend start` 启动后端，最后运行 Vite；后端数据保存在 `render-backend/data`，页面通过 `/api/server` 访问本地后端。
 
