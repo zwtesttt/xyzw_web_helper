@@ -7,15 +7,72 @@
     return SCOPE_PATTERN.test(String(scope || ""));
   }
 
+  // The game may read a setting before it has a role ID, then save it
+  // as PREF#<role>#<key>. Both spellings belong to the same launched BIN.
+  const preferencePattern =
+    /^(?:PREF#\d+#)?(MUSIC_OPEN|SOUND_OPEN|VIBRATE_OPEN|CLICK_EFFECT_OPEN|MUSIC_VOLUME|SOUND_VOLUME)$/;
+
+  function preferenceKey(account, key) {
+    const name = account && preferencePattern.exec(key)?.[1];
+    return name
+      ? `xyzw:game-pref:${encodeURIComponent(account)}:${name}`
+      : null;
+  }
+
+  function installSingle(win) {
+    const storage = win.localStorage;
+    const account = storage.getItem("current_bin_id");
+    if (!account) return;
+
+    // Patch only this iframe's localStorage methods. Keep sessionStorage,
+    // the parent document and unrelated game keys on their native paths.
+    const prototype = win.Storage.prototype;
+    const { getItem, setItem, removeItem } = prototype;
+    prototype.getItem = function (key) {
+      const saved = this === storage && preferenceKey(account, key);
+      if (!saved) return getItem.call(this, key);
+      const value = getItem.call(storage, saved);
+      if (value !== null) return value;
+      const legacy = getItem.call(storage, key);
+      if (legacy !== null) {
+        try {
+          setItem.call(storage, saved, legacy);
+          removeItem.call(storage, key);
+        } catch {
+          // A full storage quota must not prevent reading existing settings.
+        }
+      }
+      return legacy;
+    };
+    prototype.setItem = function (key, value) {
+      const saved = this === storage && preferenceKey(account, key);
+      setItem.call(this, saved || key, value);
+      if (saved) removeItem.call(storage, key);
+    };
+    prototype.removeItem = function (key) {
+      const saved = this === storage && preferenceKey(account, key);
+      if (saved) removeItem.call(storage, saved);
+      return removeItem.call(this, key);
+    };
+  }
+
   function createScopedStorageAdapter(backing, scope) {
     if (!validateScope(scope)) throw new Error("Invalid MultiGame scope");
 
     const prefix = `multi-game:${scope}:`;
+    // Bind once to the validated launch seed, never to mutable game writes.
+    const account = backing.getItem(prefix + "current_bin_id");
     const scopedKeys = () => {
       const keys = [];
       for (let index = 0; index < backing.length; index += 1) {
         const key = backing.key(index);
-        if (key?.startsWith(prefix)) keys.push(key.slice(prefix.length));
+        if (key?.startsWith(prefix)) {
+          const name = key.slice(prefix.length);
+          if (!preferenceKey(account, name)) keys.push(name);
+        } else if (account && key?.startsWith("xyzw:game-pref:")) {
+          const name = key.slice(key.lastIndexOf(":") + 1);
+          if (preferenceKey(account, name) === key) keys.push(name);
+        }
       }
       return keys;
     };
@@ -24,7 +81,7 @@
       if (value.startsWith("multi-game:")) {
         throw new Error("Nested MultiGame scope is not allowed");
       }
-      return value;
+      return preferenceKey(account, value) || prefix + value;
     };
 
     return {
@@ -35,16 +92,16 @@
         return scopedKeys()[Number(index)] ?? null;
       },
       getItem(key) {
-        return backing.getItem(prefix + normalizeKey(key));
+        return backing.getItem(normalizeKey(key));
       },
       setItem(key, value) {
-        backing.setItem(prefix + normalizeKey(key), String(value));
+        backing.setItem(normalizeKey(key), String(value));
       },
       removeItem(key) {
-        backing.removeItem(prefix + normalizeKey(key));
+        backing.removeItem(normalizeKey(key));
       },
       clear() {
-        for (const key of scopedKeys()) backing.removeItem(prefix + key);
+        for (const key of scopedKeys()) backing.removeItem(normalizeKey(key));
       },
     };
   }
@@ -285,10 +342,19 @@
     return scoped;
   }
 
-  const api = { validateScope, createScopedStorageAdapter, install };
+  const api = {
+    validateScope,
+    createScopedStorageAdapter,
+    install,
+    installSingle,
+  };
   root.MultiGameStorageBridge = api;
 
   if (root.window === root && root.document) {
+    if (root.document.currentScript?.hasAttribute("data-single-game")) {
+      installSingle(root);
+      return;
+    }
     const params = new URLSearchParams(root.location.search);
     const scopes = params.getAll("scope");
     const binIds = params.getAll("bin_id");

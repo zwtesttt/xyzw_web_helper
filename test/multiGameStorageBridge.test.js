@@ -192,3 +192,57 @@ test("install rolls back earlier descriptors when a later method cannot be repla
 });
 
 export { MemoryStorage };
+
+test("sound preferences follow the BIN across single and fresh batch windows", () => {
+  const backing = new MemoryStorage([["MUSIC_OPEN", "false"]]);
+  function single(id) {
+    const Storage = createRealmStorageClass();
+    const localStorage = new Storage();
+    localStorage.values = backing.values;
+    localStorage.setItem("current_bin_id", id);
+    const sessionStorage = new Storage();
+    bridge.installSingle({ Storage, localStorage, sessionStorage });
+    sessionStorage.setItem("MUSIC_OPEN", "session");
+    assert.equal(sessionStorage.getItem("MUSIC_OPEN"), "session");
+    return localStorage;
+  }
+  function batch(id, letter) {
+    const scope = "mg-" + letter.repeat(32);
+    backing.setItem(`multi-game:${scope}:current_bin_id`, id);
+    return bridge.createScopedStorageAdapter(backing, scope);
+  }
+
+  const first = single("a");
+  assert.equal(first.getItem("MUSIC_OPEN"), "false");
+  first.setItem("PREF#123#SOUND_OPEN", false);
+  first.setItem("MUSIC_VOLUME", 0);
+  assert.equal(single("a").getItem("SOUND_OPEN"), "false");
+  assert.equal(single("b").getItem("MUSIC_OPEN"), null);
+  const a = batch("a", "a");
+  const b = batch("b", "b");
+  assert.equal(a.getItem("MUSIC_VOLUME"), "0");
+  assert.equal(a.getItem("MUSIC_OPEN"), "false");
+  assert.equal(b.getItem("SOUND_OPEN"), null);
+  a.setItem("SOUND_OPEN", true);
+  a.setItem("PREF#123#VIBRATE_OPEN", false);
+  a.setItem("CLICK_EFFECT_OPEN", false);
+  a.setItem("bin_data_a", "temporary");
+  a.setItem("OTHER_MUSIC_OPEN", "temporary");
+  a.setItem("current_bin_id", "b");
+  assert.equal(a.getItem("SOUND_OPEN"), "true");
+  for (const key of backing.values.keys()) {
+    if (key.startsWith("multi-game:mg-" + "a".repeat(32) + ":"))
+      backing.removeItem(key);
+  }
+  const reopened = batch("a", "c");
+  assert.equal(reopened.getItem("bin_data_a"), null);
+  assert.equal(reopened.getItem("OTHER_MUSIC_OPEN"), null);
+  assert.equal(reopened.getItem("CLICK_EFFECT_OPEN"), "false");
+  assert.equal(reopened.getItem("VIBRATE_OPEN"), "false");
+  assert.equal(single("a").getItem("PREF#123#SOUND_OPEN"), "true");
+  reopened.removeItem("SOUND_OPEN");
+  assert.equal(first.getItem("SOUND_OPEN"), null);
+  assert.equal(b.length, 1);
+  b.clear();
+  assert.equal(first.getItem("MUSIC_OPEN"), "false");
+});
