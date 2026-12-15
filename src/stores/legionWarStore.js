@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { useTokenStore } from "@/stores/tokenStore";
 import { getCurrentTimeByFormat } from "@/utils/DateTimeUtils";
+import { fieldTargets } from "@/utils/gameTargets";
 import { extractValidData } from "@/utils/legionWar";
 import { XyzwLegionWarWebSocketClient } from "@/utils/xyzwLegionWarWebSocket";
 
@@ -107,6 +108,10 @@ export const useLegionWarStore = defineStore("legionWar", () => {
         const cmd = msg?.cmd || "unknown";
         // 1. war_getbattlefieldinfo: 完整的战场快照
         if (cmd.includes("war_getbattlefieldinfo")) {
+          if (tokenStore.selectedToken?.id === tokenId) {
+            fieldTargets(tokenId, "salt", msg?.rawData?.battlefield,
+              tokenStore.selectedTokenRoleInfo?.role?.legionId);
+          }
           // 更新数据
           const extracted = extractValidData(msg.rawData);
           if (extracted) {

@@ -746,8 +746,8 @@
 
 <script setup>
 import { Copy, CreateOutline, DocumentText, Refresh } from "@vicons/ionicons5";
-
 import { useMediaQuery } from "@vueuse/core";
+
 import html2canvas from "html2canvas";
 import {
   NAvatar,
@@ -767,6 +767,7 @@ import {
   formatWarrankRecordsForExport,
   gettoday,
 } from "@/utils/clubWarrankUtils";
+import { beginTargets } from "@/utils/gameTargets";
 import { isSameGameValue } from "@/utils/gameValue.js";
 import {
   getLineupType,
@@ -2233,6 +2234,7 @@ const fetchBattleRecords1 = async (requestTokenId = selectedTokenId.value) => {
     isSameGameValue(gettoday(), queryDate.value) &&
     new Date().getHours() < 21
   ) {
+    const publish = beginTargets(tokenId, "salt");
     let getbattlefield;
     try {
       getbattlefield = await tokenStore.sendMessageWithPromise(
@@ -2272,6 +2274,8 @@ const fetchBattleRecords1 = async (requestTokenId = selectedTokenId.value) => {
         return;
       }
       ScoreShow.value = 1;
+      const ownId = currentLegionInfo.value?.id ?? tokenStore.selectedTokenRoleInfo?.role?.legionId;
+      const targets = [];
       const detailPromises = result.opponentList.map(async (club) => {
         try {
           const detail = await tokenStore.sendMessageWithPromise(
@@ -2323,6 +2327,13 @@ const fetchBattleRecords1 = async (requestTokenId = selectedTokenId.value) => {
               }
             }
 
+            if (Number(ownId) > 0 && club.id && !isSameGameValue(club.id, ownId)) {
+              targets.push({
+                id: roleId,
+                name: memberData.name || memberData.custom?.name,
+                heroes: tempRoleInfo?.roleInfo?.heroes,
+              });
+            }
             topHeroes.push({
               id: roleId,
               name: memberData.name || memberData.custom?.name || "未知",
@@ -2442,6 +2453,7 @@ const fetchBattleRecords1 = async (requestTokenId = selectedTokenId.value) => {
 
       if (selectedTokenId.value !== tokenId) return;
 
+      if (tokenStore.selectedToken?.id === tokenId) publish(targets);
       battleRecords1.value = {
         ...result,
         legionRankList: sortedLegionList,

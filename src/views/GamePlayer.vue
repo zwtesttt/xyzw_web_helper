@@ -4,17 +4,20 @@
 
     <div class="iframe-wrapper">
       <iframe :src="gameSrc" class="game-iframe" allow="fullscreen; autoplay" />
+      <GameTargetPanel :account="account" />
     </div>
   </div>
 </template>
 
 <script setup>
 import { useRouter } from "vue-router";
+import GameTargetPanel from "@/components/GameTargetPanel.vue";
 import { useWorkspaceNavigation } from "@/composables/useWorkspaceNavigation";
 
 const props = defineProps({ embedded: Boolean });
 const router = useRouter();
 const workspaceNavigation = useWorkspaceNavigation(router);
+const account = localStorage.getItem("current_bin_id") || "";
 const gameSrc = `${import.meta.env.BASE_URL}game/index.html`;
 
 function goBack() {

@@ -92,6 +92,15 @@
     <!-- 挂机状态（提取组件） -->
     <HangUpStatusCard v-show="activeSection === 'daily'" />
 
+    <ArenaPreview
+      v-if="activeSection === 'tools'"
+      :account="tokenStore.selectedToken?.id"
+      :connected="Boolean(tokenStore.selectedToken && tokenStore.getWebSocketStatus(tokenStore.selectedToken.id) === 'connected')"
+      :self-id="tokenStore.selectedTokenRoleInfo?.role?.roleId"
+      :tickets="tokenStore.selectedTokenRoleInfo?.role?.items?.[1007]?.quantity"
+      :send="tokenStore.sendMessageWithPromise"
+    />
+
     <!-- 无限阵容助手（提取组件） -->
     <Unlimitedlineup v-show="activeSection === 'tools'" />
 
@@ -439,6 +448,7 @@ import { useRoute } from "vue-router";
 import { useTokenStore } from "@/stores/tokenStore";
 
 import ApexChallenge from "./Apex/ApexChallenge.vue";
+import ArenaPreview from "./cards/ArenaPreview.vue";
 import BottleHelperCard from "./cards/BottleHelperCard.vue";
 import BoxHelperCard from "./cards/BoxHelperCard.vue";
 import ConsumptionProgressCard from "./cards/ConsumptionProgressCard.vue";

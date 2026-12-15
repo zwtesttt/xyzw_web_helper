@@ -198,6 +198,12 @@
             allow="fullscreen; autoplay"
             @error="markFrameFatal(frame.scopeId)"
           />
+          <GameTargetPanel
+            v-if="frameStates[frame.scopeId]?.status !== 'fatal'"
+            :key="`target:${frame.scopeId}:${frameStates[frame.scopeId].revision}`"
+            :active="!isMobile || frame.scopeId === activeMobileScopeId"
+            :account="frame.tokenId"
+          />
           <div
             v-if="frameStates[frame.scopeId]?.status === 'fatal'"
             class="frame-error"
@@ -234,6 +240,7 @@ import {
   ref,
 } from "vue";
 import { useRouter } from "vue-router";
+import GameTargetPanel from "@/components/GameTargetPanel.vue";
 import { useWorkspaceNavigation } from "@/composables/useWorkspaceNavigation";
 import {
   buildMultiGameFrameSrc,

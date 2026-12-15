@@ -578,8 +578,8 @@
 
 <script setup>
 import { Copy, Refresh } from "@vicons/ionicons5";
-
 import { useMediaQuery } from "@vueuse/core";
+
 import html2canvas from "html2canvas";
 import {
   NAvatar,
@@ -598,6 +598,7 @@ import {
 } from "naive-ui";
 import { computed, h, onMounted, reactive, ref } from "vue";
 import { useTokenStore } from "@/stores/tokenStore";
+import { beginTargets, fieldTargets } from "@/utils/gameTargets";
 import { isSameGameValue } from "@/utils/gameValue.js";
 
 import {
@@ -1307,7 +1308,10 @@ const fetchBattleInfo = async () => {
 
     // Time-based Logic
     // If selected date is today AND it is currently battle time, fetch live data
-    if (queryDate.value === getLastSunday() && isSundayBattleTime()) {
+    const live = queryDate.value === getLastSunday() && isSundayBattleTime();
+    const publish = live ? beginTargets(tokenId, "peach") : null;
+    const targets = [];
+    if (live) {
       // Sunday 18:00-20:30: Use legion_getpayloadbf
       const res = await tokenStore.sendMessageWithPromise(
         tokenId,
@@ -1321,10 +1325,10 @@ const fetchBattleInfo = async () => {
         return;
       }
       ownLegionId = club.value.id;
-      opponentLegionId = res.legions[0].id;
-      if (ownLegionId === opponentLegionId) {
-        opponentLegionId = res.legions[1].id;
-      }
+      fieldTargets(tokenId, "peach", res.battlefield ?? res, ownLegionId);
+      opponentLegionId = Object.values(res.legions).find(
+        (item) => item?.id && String(item.id) !== String(ownLegionId),
+      )?.id;
       if (!opponentLegionId) {
         message.error("未获取到对战俱乐部ID");
         return;
@@ -1408,7 +1412,7 @@ const fetchBattleInfo = async () => {
         logo: ownLegionIdInfo?.legionData?.logo || "",
         quenchNum: ownLegionIdInfo?.legionData?.quenchNum || 0,
         announcement: ownLegionIdInfo?.legionData?.announcement || "",
-        memberCount: killRes.recordsMap[ownLegionId]?.length || 0,
+        memberCount: killRes?.recordsMap?.[ownLegionId]?.length || 0,
       },
       opponentClub: {
         id: opponentLegionId,
@@ -1419,7 +1423,7 @@ const fetchBattleInfo = async () => {
         logo: clubInfoRes?.legionData?.logo || "",
         quenchNum: clubInfoRes?.legionData?.quenchNum || 0,
         announcement: clubInfoRes?.legionData?.announcement || "",
-        memberCount: killRes.recordsMap[opponentLegionId]?.length || 0,
+        memberCount: killRes?.recordsMap?.[opponentLegionId]?.length || 0,
       },
     };
 
@@ -1455,6 +1459,13 @@ const fetchBattleInfo = async () => {
           );
 
           if (roleRes && roleRes.roleInfo) {
+            if (live && ownLegionId) {
+              targets.push({
+                id: roleRes.roleInfo.roleId ?? roleId,
+                name: roleRes.roleInfo.name,
+                heroes: roleRes.roleInfo.heroes,
+              });
+            }
             // Process Heroes
             let heroList = [];
             let totalRed = 0;
@@ -1513,6 +1524,7 @@ const fetchBattleInfo = async () => {
     }
 
     // Sort by redQuench Descending, then Power Descending
+    if (tokenStore.selectedToken?.id === tokenId) publish?.(targets);
     opponentMembers.value.sort((a, b) => {
       if (b.redQuench !== a.redQuench) {
         return b.redQuench - a.redQuench;

@@ -68,12 +68,13 @@
 
 <script setup>
 import { useMessage } from "naive-ui";
-
 import { onMounted, ref } from "vue";
+
 import { useRouter } from "vue-router";
 import { useWorkspaceNavigation } from "@/composables/useWorkspaceNavigation";
 import { useTokenStore } from "@/stores/tokenStore";
 import { getCurrentTimeByFormat } from "@/utils/DateTimeUtils";
+import { fieldTargets } from "@/utils/gameTargets";
 
 import { isSameGameValue } from "@/utils/gameValue.js";
 import {
@@ -812,6 +813,10 @@ const fetchBattleRecords1 = async (getbattlefield) => {
     legionWarWebSocket.setMessageListener((message) => {
       const cmd = message?.cmd || "unknown";
       if (cmd.includes("war_getbattlefieldinfo")) {
+        if (tokenStore.selectedToken?.id === tokenId) {
+          fieldTargets(tokenId, "salt", message?.rawData?.battlefield,
+            tokenStore.selectedTokenRoleInfo?.role?.legionId);
+        }
         console.log(message.rawData);
         result.value = message?.rawData;
         resizeAndRedraw(legionWarMapDom.value);
